@@ -3,51 +3,83 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>IMPACTO BRUTO - CONTROLE TOTAL 🦁</title>
+    <title>IMPACTO BRUTO - CAIXA & BTC 🦁</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         :root {
             --bg: #050505; --card: #111111; --accent: #00ff88; --text: #e0e0e0; 
             --danger: #ff4444; --border: #222222; --gold: #ffd700; --quantum: #00d4ff; --warning: #ffaa00;
+            --btc: #F7931A; --fiat: #cfcfcf;
         }
         * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
         body { background: var(--bg); color: var(--text); padding: 10px; max-width: 420px; margin: 0 auto; }
-        .card { background: var(--card); border: 1px solid var(--border); padding: 12px; border-radius: 10px; margin-bottom: 8px; }
+        .card { background: var(--card); border: 1px solid var(--border); padding: 12px; border-radius: 10px; margin-bottom: 8px; position: relative; }
         .label { color: #666; font-size: 9px; text-transform: uppercase; display: block; margin-bottom: 2px; }
-        .val-gold { color: var(--gold); font-size: 22px; font-weight: bold; }
+        
+        /* Estilos dos Valores */
+        .val-gold { color: var(--gold); font-size: 24px; font-weight: bold; line-height: 1.1; }
+        .sub-val { display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #333; }
+        .val-fiat { color: var(--fiat); font-size: 13px; font-weight: 600; }
+        .val-btc { color: var(--btc); font-size: 13px; font-weight: 600; text-align: right; }
+        
         .val-quantum { color: var(--quantum); font-size: 18px; font-weight: bold; }
-        .chart-container { height: 180px; margin: 5px 0; }
+        .chart-container { height: 160px; margin: 10px 0 0 0; }
         .input-group { display: flex; gap: 5px; margin-top: 8px; align-items: center; }
-        input { background: #1a1a1a; border: 1px solid #333; color: #fff; padding: 10px; border-radius: 6px; font-size: 13px; outline: none; }
+        input { background: #1a1a1a; border: 1px solid #333; color: #fff; padding: 10px; border-radius: 6px; font-size: 13px; outline: none; width: 100%; }
         .btn { border: none; padding: 10px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; width: 100%; margin-top: 5px; }
         .btn-accent { background: var(--accent); color: #000; }
+        .btn-btc { background: rgba(247, 147, 26, 0.2); color: var(--btc); border: 1px solid var(--btc); }
         .impact-panel { background: rgba(255, 170, 0, 0.1); border: 1px solid var(--warning); padding: 10px; margin-top: 8px; border-radius: 8px; display: none; font-size: 11px; color: var(--warning); text-align: center; }
         .logs { margin-top: 15px; max-height: 200px; overflow-y: auto; font-size: 11px; }
         .item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #1a1a1a; }
         .btn-del { color: #555; cursor: pointer; padding: 5px; font-size: 14px; font-weight: bold; transition: 0.2s; }
         .btn-del:hover { color: var(--danger); }
         .sync-zone { display: flex; gap: 5px; margin-top: 15px; border-top: 1px dashed #333; padding-top: 10px; }
+        .ticker-badge { position: absolute; top: 10px; right: 10px; font-size: 10px; color: var(--btc); background: rgba(247, 147, 26, 0.1); padding: 2px 6px; border-radius: 4px; }
     </style>
 </head>
 <body>
 
     <div class="card">
-        <span class="label">Patrimônio Líquido Acumulado</span>
+        <span class="label">Patrimônio Líquido (Total)</span>
+        <div class="ticker-badge" id="tickerDisplay">BTC: ...</div>
+        
         <div class="val-gold" id="totalGeral">R$ 0,00</div>
+        
+        <div class="sub-val">
+            <div>
+                <span class="label">Caixa Disponível</span>
+                <span class="val-fiat" id="saldoCaixa">R$ 0,00</span>
+            </div>
+            <div>
+                <span class="label" style="text-align:right">Em Bitcoin</span>
+                <span class="val-btc" id="saldoSatsDisplay">0 sats</span>
+            </div>
+        </div>
+
         <div class="chart-container"><canvas id="meuGrafico"></canvas></div>
     </div>
 
     <div class="card" style="border-color: var(--quantum);">
-        <span class="label" style="color: var(--quantum);">Analista Quântico (Projeção de Fecho)</span>
+        <span class="label" style="color: var(--quantum);">Projeção de Fecho (C/ Volatilidade)</span>
         <div style="display:flex; justify-content: space-between; margin: 5px 0;">
-            <span style="font-size:11px;">Alvo Final (31/01):</span>
+            <span style="font-size:11px;">Alvo Estimado:</span>
             <span class="val-quantum" id="projecaoFinal">R$ 0,00</span>
         </div>
         <div id="infoDias" style="font-size: 9px; color: #888; border-top: 1px solid #222; padding-top: 5px;"></div>
     </div>
 
+    <div class="card" style="border-color: var(--btc);">
+        <span class="label" style="color: var(--btc);">Converter Caixa em Bitcoin</span>
+        <div class="input-group">
+            <input type="number" id="valorBtcCompra" placeholder="Valor em R$ do Caixa" inputmode="decimal">
+            <button class="btn btn-btc" style="width: 80px; margin: 0;" onclick="comprarBTC()">COMPRAR</button>
+        </div>
+        <div id="previewBtc" style="font-size: 9px; color: #666; margin-top: 4px; text-align: right;">Cotação atualizada...</div>
+    </div>
+
     <div class="card" style="border-color: var(--warning);">
-        <span class="label" style="color: var(--warning);">Simular ou Lançar Saída</span>
+        <span class="label" style="color: var(--warning);">Simular ou Lançar Saída (Do Caixa)</span>
         <div class="input-group">
             <input type="number" id="extraInput" placeholder="Valor R$" inputmode="decimal" oninput="render()">
             <input type="date" id="dataGasto">
@@ -57,7 +89,7 @@
     </div>
 
     <div class="card">
-        <span class="label">Lançar Turno</span>
+        <span class="label">Lançar Turno (Entra no Caixa)</span>
         <div class="input-group">
             <input type="number" id="valorBruto" placeholder="Bruto R$" inputmode="decimal">
             <input type="date" id="dataTurno">
@@ -68,23 +100,58 @@
     <div class="logs" id="historico"></div>
 
     <div class="sync-zone">
-        <button class="btn" style="background:#222; color:#00ff88;" onclick="exportarJSON()">💾 Exportar</button>
-        <button class="btn" style="background:#222; color:#0077ff;" onclick="document.getElementById('fileInput').click()">📂 Importar</button>
+        <button class="btn" style="background:#222; color:#00ff88;" onclick="exportarJSON()">💾 Backup</button>
         <input type="file" id="fileInput" style="display:none" onchange="importarJSON(event)">
+        <button class="btn" style="background:#222; color:#0077ff;" onclick="document.getElementById('fileInput').click()">📂 Restaurar</button>
     </div>
 
     <script>
         const FERIADOS_STOP = ["2026-01-01", "2026-02-16", "2026-02-17", "2026-04-03", "2026-04-21", "2026-05-01", "2026-06-24", "2026-07-02", "2026-09-07", "2026-10-12", "2026-11-02", "2026-11-15", "2026-12-25"];
 
-        let db = JSON.parse(localStorage.getItem('blindagem_quantum_final_v18')) || {
-            tesouroTotal: 0, 
-            logsMes: [{"id":1,"tipo":"rec","valor":188.37,"label":"USG: R$ 1449","data":"2026-01-05"},{"id":2,"tipo":"rec","valor":216.45,"label":"USG: R$ 1665","data":"2026-01-05"},{"id":3,"tipo":"rec","valor":9.24,"label":"USG: R$ 154","data":"2026-01-06"},{"id":4,"tipo":"rec","valor":176.36,"label":"USG: R$ 1356.6","data":"2026-01-06"},{"id":5,"tipo":"rec","valor":365.17,"label":"USG: R$ 2809","data":"2026-01-07"},{"id":6,"tipo":"rec","valor":141.96,"label":"USG: R$ 1092","data":"2026-01-08"},{"id":7,"tipo":"rec","valor":9.24,"label":"USG: R$ 154","data":"2026-01-08"},{"id":8,"tipo":"rec","valor":252.2,"label":"USG: R$ 1940","data":"2026-01-10"},{"id":9,"tipo":"rec","valor":252.98,"label":"USG: R$ 1946","data":"2026-01-12"},{"id":10,"tipo":"rec","valor":222.3,"label":"USG: R$ 1710","data":"2026-01-12"},{"id":11,"tipo":"rec","valor":52.08,"label":"USG: R$ 868","data":"2026-01-12"},{"id":12,"tipo":"rec","valor":27.72,"label":"USG: R$ 462","data":"2026-01-13"},{"id":13,"tipo":"rec","valor":747.5,"label":"USG: R$ 3737.5","data":"2026-01-14"},{"id":14,"tipo":"rec","valor":194.74,"label":"USG: R$ 1498","data":"2026-01-15"},{"id":15,"tipo":"rec","valor":235.04,"label":"USG: R$ 1808","data":"2026-01-15"},{"id":16,"tipo":"rec","valor":176.36,"label":"USG: R$ 1356.6","data":"2026-01-16"},{"id":17,"tipo":"rec","valor":143.52,"label":"USG: R$ 1104","data":"2026-01-17"}], 
-            historicoLogs: [] 
-        };
+        // --- SISTEMA DE RESGATE DE DADOS (CORRIGIDO) ---
+        let db = JSON.parse(localStorage.getItem('blindagem_quantum_btc_v2'));
+
+        if (!db) {
+            // Se não achou a versão nova, vasculha as versões anteriores
+            let v1 = localStorage.getItem('blindagem_quantum_btc_v1'); // Versão de hoje
+            let v18 = localStorage.getItem('blindagem_quantum_final_v18'); // Versão antiga
+            
+            if (v1) {
+                db = JSON.parse(v1);
+            } else if (v18) {
+                db = JSON.parse(v18);
+            } else {
+                // Se não tem nada mesmo, começa do zero
+                db = { tesouroTotal: 0, logsMes: [], historicoLogs: [] };
+            }
+            // Salva na versão nova para não precisar procurar de novo
+            localStorage.setItem('blindagem_quantum_btc_v2', JSON.stringify(db));
+        }
+        // ------------------------------------------------
 
         let meuChart;
+        let precoBTC = 600000; 
 
-        function save() { localStorage.setItem('blindagem_quantum_final_v18', JSON.stringify(db)); render(); }
+        // API Binance
+        async function fetchPrice() {
+            try {
+                const res = await fetch('https://api.binance.com/api/v3/ticker/price?symbol=BTCBRL');
+                const data = await res.json();
+                precoBTC = parseFloat(data.price);
+                document.getElementById('tickerDisplay').innerText = `BTC: R$ ${precoBTC.toLocaleString('pt-BR')}`;
+                
+                const valBuy = parseFloat(document.getElementById('valorBtcCompra').value) || 0;
+                if(valBuy > 0) {
+                    const estSats = (valBuy / precoBTC) * 100000000;
+                    document.getElementById('previewBtc').innerText = `≈ ${Math.floor(estSats).toLocaleString()} sats`;
+                }
+                render(); 
+            } catch (e) { console.log("Erro API BTC", e); }
+        }
+        setInterval(fetchPrice, 30000); 
+        fetchPrice(); 
+
+        function save() { localStorage.setItem('blindagem_quantum_btc_v2', JSON.stringify(db)); render(); }
 
         function lancar() {
             const b = parseFloat(document.getElementById('valorBruto').value);
@@ -101,6 +168,26 @@
             document.getElementById('extraInput').value = ''; save();
         }
 
+        function comprarBTC() {
+            const v = parseFloat(document.getElementById('valorBtcCompra').value);
+            if (!v || v <= 0) return;
+            
+            const satsComprados = Math.floor((v / precoBTC) * 100000000);
+            
+            db.logsMes.push({ 
+                id: Date.now(), 
+                tipo: 'btc_buy', 
+                valor: -v, 
+                sats: satsComprados,
+                label: `COMPRA BTC`, 
+                data: new Date().toISOString().split('T')[0] 
+            });
+            
+            document.getElementById('valorBtcCompra').value = '';
+            alert(`🦁 Ordem Executada!\nConversão: R$ ${v} -> ${satsComprados} sats`);
+            save();
+        }
+
         function apagarItem(id) {
             if(confirm("Remover este lançamento?")) {
                 db.logsMes = db.logsMes.filter(l => l.id !== id);
@@ -109,14 +196,27 @@
         }
 
         function render() {
-            const blindado = db.logsMes.filter(l => l.valor > 0).reduce((s, l) => s + l.valor, 0);
-            const gastosReais = db.logsMes.filter(l => l.valor < 0).reduce((s, l) => s + l.valor, 0);
-            const totalAgora = db.tesouroTotal + blindado + gastosReais;
+            let saldoBRL = db.tesouroTotal; 
+            let saldoSats = 0;
+
+            // Calcula saldos segregados
+            db.logsMes.forEach(l => {
+                saldoBRL += l.valor; 
+                if(l.sats) saldoSats += l.sats; 
+            });
+
+            // Valor atual dos sats
+            const valorSatsEmReais = (saldoSats / 100000000) * precoBTC;
+            const totalAgora = saldoBRL + valorSatsEmReais;
+            
             const simSaida = parseFloat(document.getElementById('extraInput').value) || 0;
             
-            const nTurnos = db.logsMes.filter(l => l.tipo === 'rec').length;
-            const media = nTurnos > 0 ? (blindado / nTurnos) : 123;
+            const entradas = db.logsMes.filter(l => l.tipo === 'rec');
+            const nTurnos = entradas.length;
+            const somaEntradas = entradas.reduce((s, l) => s + l.valor, 0);
+            const media = nTurnos > 0 ? (somaEntradas / nTurnos) : 0; 
 
+            // Dias Úteis
             const hoje = new Date();
             const fimMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
             let tRestantes = 0; let diasT = 0;
@@ -130,42 +230,69 @@
             }
 
             const estFinal = totalAgora + (tRestantes * media) - simSaida;
-            document.getElementById('totalGeral').innerText = totalAgora.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-            document.getElementById('projecaoFinal').innerText = estFinal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-            document.getElementById('infoDias').innerHTML = `Faltam <b>${diasT} dias</b> úteis (${tRestantes} turnos). Média: <b>R$ ${media.toFixed(2)}</b>`;
 
-            if (simSaida > 0) {
+            // --- ATUALIZAÇÃO DA UI ---
+            document.getElementById('totalGeral').innerText = totalAgora.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            document.getElementById('saldoCaixa').innerText = saldoBRL.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            document.getElementById('saldoSatsDisplay').innerHTML = `${saldoSats.toLocaleString()} sats<br><small style="font-weight:normal; opacity:0.7">≈ ${valorSatsEmReais.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</small>`;
+            document.getElementById('projecaoFinal').innerText = estFinal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            
+            if(media === 0) {
+                 document.getElementById('infoDias').innerHTML = `Faltam <b>${diasT} dias</b>. Lance o primeiro turno.`;
+            } else {
+                 document.getElementById('infoDias').innerHTML = `Faltam <b>${diasT} dias</b> (${tRestantes} turnos). Média USG: <b>R$ ${media.toFixed(2)}</b>`;
+            }
+
+            if (simSaida > 0 && media > 0) {
                 document.getElementById('painelImpacto').style.display = 'block';
                 document.getElementById('btnLancarGasto').style.display = 'block';
-                document.getElementById('painelImpacto').innerHTML = `⚠️ Essa saída custa <b>${(simSaida / media).toFixed(1)} TURNOS</b>.`;
+                document.getElementById('painelImpacto').innerHTML = `⚠️ Essa saída custa <b>${(simSaida / media).toFixed(1)} TURNOS</b> de trabalho.`;
             } else {
                 document.getElementById('painelImpacto').style.display = 'none';
                 document.getElementById('btnLancarGasto').style.display = 'none';
             }
 
-            document.getElementById('historico').innerHTML = db.logsMes.slice().reverse().map(l => `
+            document.getElementById('historico').innerHTML = db.logsMes.slice().reverse().map(l => {
+                let valorHtml = '';
+                if(l.tipo === 'rec') valorHtml = `<b style="color:var(--accent)">+${l.valor.toFixed(2)}</b>`;
+                else if(l.tipo === 'btc_buy') valorHtml = `<div style="text-align:right"><b style="color:var(--btc)">+${l.sats} sats</b><br><small style="color:#666">-${Math.abs(l.valor).toFixed(2)} R$ (Caixa)</small></div>`;
+                else valorHtml = `<b style="color:var(--danger)">${l.valor.toFixed(2)}</b>`;
+                
+                return `
                 <div class="item">
                     <span>${l.data.split('-').reverse().slice(0,2).join('/')} - ${l.label}</span>
-                    <div style="display:flex; align-items:center;">
-                        <b style="color:${l.valor > 0 ? 'var(--accent)' : 'var(--danger)'}">${l.valor.toFixed(2)}</b>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        ${valorHtml}
                         <span class="btn-del" onclick="apagarItem(${l.id})">✕</span>
                     </div>
                 </div>
-            `).join('');
+            `}).join('');
 
-            updateChart(totalAgora, media, simSaida);
+            updateChart(saldoBRL, saldoSats, media, simSaida);
         }
 
-        function updateChart(totalReal, mediaB, simSaida) {
+        function updateChart(saldoBRLTotal, saldoSatsTotal, mediaB, simSaida) {
             let labels = []; let dReal = []; let dProj = [];
-            let ac = db.tesouroTotal;
+            let acBRL = db.tesouroTotal;
+            let acSats = 0;
+
             const logs = [...db.historicoLogs, ...db.logsMes].sort((a,b) => new Date(a.data) - new Date(b.data));
-            logs.forEach(l => { ac += l.valor; labels.push(l.data.split('-')[2]); dReal.push(ac); dProj.push(null); });
+            
+            logs.forEach(l => { 
+                acBRL += l.valor; 
+                if(l.sats) acSats += l.sats;
+                
+                let valMomento = acBRL + ((acSats/100000000) * precoBTC);
+                
+                labels.push(l.data.split('-')[2]); 
+                dReal.push(valMomento); 
+                dProj.push(null); 
+            });
 
             const hoje = new Date();
             const fimMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
-            let acProj = ac - simSaida;
-            dProj[dProj.length - 1] = ac;
+            let acProj = (acBRL + ((acSats/100000000) * precoBTC)) - simSaida;
+            dProj[dProj.length - 1] = dReal[dReal.length - 1];
 
             for (let d = hoje.getDate() + 1; d <= fimMes; d++) {
                 let dataP = new Date(hoje.getFullYear(), hoje.getMonth(), d);
@@ -182,16 +309,24 @@
             meuChart = new Chart(document.getElementById('meuGrafico'), {
                 type: 'line',
                 data: { labels, datasets: [
-                    { data: dReal, borderColor: '#00ff88', tension: 0.3, fill: true, backgroundColor: 'rgba(0, 255, 136, 0.1)', pointRadius: 2 },
+                    { data: dReal, borderColor: '#00ff88', tension: 0.3, fill: true, backgroundColor: 'rgba(0, 255, 136, 0.05)', pointRadius: 2 },
                     { data: dProj, borderColor: '#00d4ff', borderDash: [5, 5], tension: 0.3, pointRadius: 0 }
                 ]},
-                options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { display: false }, x: { grid: { display: false }, ticks: { color: '#444', font: { size: 8 } } } } }
+                options: { 
+                    maintainAspectRatio: false, 
+                    plugins: { legend: { display: false } }, 
+                    scales: { 
+                        y: { display: false }, 
+                        x: { grid: { display: false }, ticks: { color: '#444', font: { size: 8 } } } 
+                    },
+                    animation: false 
+                }
             });
         }
 
         function exportarJSON() {
             const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(db));
-            const a = document.createElement('a'); a.href = dataStr; a.download = "backup_ultra_final.json"; a.click();
+            const a = document.createElement('a'); a.href = dataStr; a.download = "backup_ultra_btc.json"; a.click();
         }
 
         function importarJSON(e) {
@@ -202,7 +337,17 @@
 
         document.getElementById('dataTurno').value = new Date().toISOString().split('T')[0];
         document.getElementById('dataGasto').value = new Date().toISOString().split('T')[0];
-        render();
+        
+        document.getElementById('valorBtcCompra').addEventListener('input', function() {
+            const val = parseFloat(this.value);
+            if(val && precoBTC > 0) {
+                 const estSats = (val / precoBTC) * 100000000;
+                 document.getElementById('previewBtc').innerText = `≈ ${Math.floor(estSats).toLocaleString()} sats`;
+            } else {
+                document.getElementById('previewBtc').innerText = '...';
+            }
+        });
+
     </script>
 </body>
 </html>
