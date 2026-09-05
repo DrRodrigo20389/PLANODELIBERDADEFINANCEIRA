@@ -2,352 +2,619 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>IMPACTO BRUTO - CAIXA & BTC 🦁</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SKYNET V58 - PERSISTÊNCIA DE CONFIGURAÇÕES</title>
+    <!-- Chart.js + Luxon Adapter para eixo temporal nativo -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/luxon@3/build/global/luxon.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1"></script>
     <style>
         :root {
-            --bg: #050505; --card: #111111; --accent: #00ff88; --text: #e0e0e0; 
-            --danger: #ff4444; --border: #222222; --gold: #ffd700; --quantum: #00d4ff; --warning: #ffaa00;
-            --btc: #F7931A; --fiat: #cfcfcf;
+            --bg: #000000;
+            --card: #080808;
+            --border: #222222;
+            --green: #00ff41;
+            --red: #ff3333;
+            --accent: #00ffff;
+            --yellow: #f59e0b;
+            --subtext: #888888;
         }
-        * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
-        body { background: var(--bg); color: var(--text); padding: 10px; max-width: 420px; margin: 0 auto; }
-        .card { background: var(--card); border: 1px solid var(--border); padding: 12px; border-radius: 10px; margin-bottom: 8px; position: relative; }
-        .label { color: #666; font-size: 9px; text-transform: uppercase; display: block; margin-bottom: 2px; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { 
+            background-color: var(--bg); 
+            color: #fff; 
+            font-family: 'Verdana', sans-serif; 
+            margin: 0; 
+            height: 100vh; 
+            display: flex; 
+            flex-direction: column; 
+            overflow: hidden; 
+            touch-action: none; 
+        }
+
+        .toolbar { 
+            background: #050505; 
+            border-bottom: 2px solid #222; 
+            padding: 5px 15px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between; 
+            height: 50px; 
+            flex-shrink: 0; 
+        }
+        .logo-title { font-size: 1.1rem; font-weight: 900; color: #fff; letter-spacing: 1px; }
+        .logo-sub { font-size: 0.65rem; color: var(--green); font-weight: 900; }
+        .live-price { font-size: 1.2rem; font-weight: bold; font-family: monospace; color: var(--green); }
+
+        .controls-group { display: flex; align-items: center; gap: 12px; }
+
+        .input-picker-box {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: #111;
+            padding: 4px 8px;
+            border-radius: 4px;
+            border: 1px solid #333;
+        }
+        .input-picker-box label { font-size: 0.68rem; color: var(--green); font-weight: bold; }
+        .input-picker-box input { 
+            background: #000; 
+            color: #fff; 
+            border: 1px solid var(--green); 
+            padding: 3px 6px; 
+            font-size: 0.75rem; 
+            border-radius: 3px; 
+            font-weight: bold;
+            font-family: monospace;
+        }
+
+        .metrics-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 8px;
+            padding: 8px 15px;
+            background: #030303;
+            border-bottom: 1px solid #222;
+            flex-shrink: 0;
+        }
+        .metric-card {
+            background: #0a0a0a;
+            border: 1px solid #1a1a1a;
+            padding: 6px 10px;
+            border-radius: 4px;
+        }
+        .metric-label { font-size: 0.6rem; color: var(--subtext); text-transform: uppercase; font-weight: bold; }
+        .metric-value { font-size: 0.88rem; font-weight: bold; color: #fff; margin-top: 2px; }
+        .metric-highlight { color: var(--green); }
+        .metric-accent { color: var(--accent); }
+        .metric-yellow { color: var(--yellow); }
+
+        .content-split { flex: 1; display: flex; width: 100%; height: 100%; overflow: hidden; }
         
-        /* Estilos dos Valores */
-        .val-gold { color: var(--gold); font-size: 24px; font-weight: bold; line-height: 1.1; }
-        .sub-val { display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #333; }
-        .val-fiat { color: var(--fiat); font-size: 13px; font-weight: 600; }
-        .val-btc { color: var(--btc); font-size: 13px; font-weight: 600; text-align: right; }
+        .chart-section {
+            flex: 2;
+            position: relative;
+            background: #000;
+            overflow: hidden;
+            cursor: crosshair;
+            border-right: 1px solid #222;
+        }
+
+        .table-section {
+            flex: 1;
+            min-width: 320px;
+            max-width: 420px;
+            background: #040404;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .table-header-title {
+            padding: 10px 15px;
+            background: #080808;
+            border-bottom: 1px solid #222;
+            font-size: 0.75rem;
+            font-weight: bold;
+            color: var(--green);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .table-wrapper { flex: 1; overflow-y: auto; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.72rem; text-align: left; }
+
+        th {
+            position: sticky;
+            top: 0;
+            background: #0d0d0d;
+            color: var(--subtext);
+            padding: 8px 10px;
+            border-bottom: 1px solid #222;
+            font-size: 0.65rem;
+            text-transform: uppercase;
+        }
+
+        td { padding: 7px 10px; border-bottom: 1px solid #111; font-family: monospace; }
+        tr:hover { background: #111111; }
+
+        .time-label { position: absolute; top: 8px; left: 15px; font-size: 0.75rem; font-weight: 900; color: var(--green); z-index: 11; }
         
-        .val-quantum { color: var(--quantum); font-size: 18px; font-weight: bold; }
-        .chart-container { height: 160px; margin: 10px 0 0 0; }
-        .input-group { display: flex; gap: 5px; margin-top: 8px; align-items: center; }
-        input { background: #1a1a1a; border: 1px solid #333; color: #fff; padding: 10px; border-radius: 6px; font-size: 13px; outline: none; width: 100%; }
-        .btn { border: none; padding: 10px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; width: 100%; margin-top: 5px; }
-        .btn-accent { background: var(--accent); color: #000; }
-        .btn-btc { background: rgba(247, 147, 26, 0.2); color: var(--btc); border: 1px solid var(--btc); }
-        .impact-panel { background: rgba(255, 170, 0, 0.1); border: 1px solid var(--warning); padding: 10px; margin-top: 8px; border-radius: 8px; display: none; font-size: 11px; color: var(--warning); text-align: center; }
-        .logs { margin-top: 15px; max-height: 200px; overflow-y: auto; font-size: 11px; }
-        .item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #1a1a1a; }
-        .btn-del { color: #555; cursor: pointer; padding: 5px; font-size: 14px; font-weight: bold; transition: 0.2s; }
-        .btn-del:hover { color: var(--danger); }
-        .sync-zone { display: flex; gap: 5px; margin-top: 15px; border-top: 1px dashed #333; padding-top: 10px; }
-        .ticker-badge { position: absolute; top: 10px; right: 10px; font-size: 10px; color: var(--btc); background: rgba(247, 147, 26, 0.1); padding: 2px 6px; border-radius: 4px; }
+        .hud-tag { 
+            position: absolute; 
+            top: 30px; 
+            left: 15px; 
+            pointer-events: none; 
+            background: rgba(0,0,0,0.92); 
+            border-left: 3px solid var(--green); 
+            padding: 8px 12px; 
+            border-radius: 4px; 
+            z-index: 10; 
+            border: 1px solid #222; 
+            min-width: 240px; 
+        }
+        .reset-btn { 
+            position: absolute; 
+            top: 8px; 
+            right: 15px; 
+            background: rgba(0, 255, 65, 0.1); 
+            border: 1px solid var(--green); 
+            color: var(--green); 
+            padding: 5px 12px; 
+            font-size: 0.75rem; 
+            cursor: pointer; 
+            z-index: 1000; 
+            border-radius: 3px; 
+            font-weight: bold; 
+        }
+        .reset-btn:hover { background: var(--green); color: #000; }
+
+        .val-atual { color: #fff; font-weight: 900; font-size: 1rem; }
+        .val-mult { font-weight: 900; font-size: 0.88rem; margin-top: 2px; color: var(--accent); }
+        .action-text { font-size: 0.8rem; font-weight: bold; margin-top: 3px; }
+        .info-text { font-size: 0.65rem; color: #777; margin-top: 3px; }
     </style>
 </head>
 <body>
 
-    <div class="card">
-        <span class="label">Patrimônio Líquido (Total)</span>
-        <div class="ticker-badge" id="tickerDisplay">BTC: ...</div>
-        
-        <div class="val-gold" id="totalGeral">R$ 0,00</div>
-        
-        <div class="sub-val">
-            <div>
-                <span class="label">Caixa Disponível</span>
-                <span class="val-fiat" id="saldoCaixa">R$ 0,00</span>
+    <div class="toolbar">
+        <div style="line-height:1">
+            <div class="logo-title">SKYNET V58</div>
+            <div class="logo-sub">AUTO-SAVE SETTINGS ENGINE</div>
+        </div>
+
+        <div class="controls-group">
+            <div class="input-picker-box">
+                <label for="baseAporteInput">APORTE BASE (R$):</label>
+                <input type="number" id="baseAporteInput" value="100" min="1" step="10" style="width: 75px;" oninput="saveAndRefresh()">
             </div>
-            <div>
-                <span class="label" style="text-align:right">Em Bitcoin</span>
-                <span class="val-btc" id="saldoSatsDisplay">0 sats</span>
+
+            <div class="input-picker-box">
+                <label for="startDate">INÍCIO APORTES:</label>
+                <input type="date" id="startDate" value="2026-01-01" onchange="saveAndRefresh()">
             </div>
         </div>
 
-        <div class="chart-container"><canvas id="meuGrafico"></canvas></div>
+        <div class="live-price" id="mainPrice">R$ ---.---</div>
     </div>
 
-    <div class="card" style="border-color: var(--quantum);">
-        <span class="label" style="color: var(--quantum);">Projeção de Fecho (C/ Volatilidade)</span>
-        <div style="display:flex; justify-content: space-between; margin: 5px 0;">
-            <span style="font-size:11px;">Alvo Estimado:</span>
-            <span class="val-quantum" id="projecaoFinal">R$ 0,00</span>
+    <!-- Painel de Métricas -->
+    <div class="metrics-bar">
+        <div class="metric-card">
+            <div class="metric-label">Total Investido</div>
+            <div class="metric-value" id="mInvested">R$ ---</div>
         </div>
-        <div id="infoDias" style="font-size: 9px; color: #888; border-top: 1px solid #222; padding-top: 5px;"></div>
-    </div>
-
-    <div class="card" style="border-color: var(--btc);">
-        <span class="label" style="color: var(--btc);">Converter Caixa em Bitcoin</span>
-        <div class="input-group">
-            <input type="number" id="valorBtcCompra" placeholder="Valor em R$ do Caixa" inputmode="decimal">
-            <button class="btn btn-btc" style="width: 80px; margin: 0;" onclick="comprarBTC()">COMPRAR</button>
+        <div class="metric-card">
+            <div class="metric-label">BTC Acumulado</div>
+            <div class="metric-value metric-accent" id="mBtc">--- BTC</div>
         </div>
-        <div id="previewBtc" style="font-size: 9px; color: #666; margin-top: 4px; text-align: right;">Cotação atualizada...</div>
-    </div>
-
-    <div class="card" style="border-color: var(--warning);">
-        <span class="label" style="color: var(--warning);">Simular ou Lançar Saída (Do Caixa)</span>
-        <div class="input-group">
-            <input type="number" id="extraInput" placeholder="Valor R$" inputmode="decimal" oninput="render()">
-            <input type="date" id="dataGasto">
+        <div class="metric-card">
+            <div class="metric-label">Patrimônio Atual</div>
+            <div class="metric-value metric-highlight" id="mPortfolio">R$ ---</div>
         </div>
-        <div id="painelImpacto" class="impact-panel"></div>
-        <button id="btnLancarGasto" class="btn" style="background:var(--danger); color:white; display:none;" onclick="lancarGasto()">CONFIRMAR SAÍDA</button>
-    </div>
-
-    <div class="card">
-        <span class="label">Lançar Turno (Entra no Caixa)</span>
-        <div class="input-group">
-            <input type="number" id="valorBruto" placeholder="Bruto R$" inputmode="decimal">
-            <input type="date" id="dataTurno">
-            <button class="btn btn-accent" style="width:50px; margin:0;" onclick="lancar()">OK</button>
+        <div class="metric-card">
+            <div class="metric-label">Valorização (%)</div>
+            <div class="metric-value" id="mRoiPct" style="font-size:1.05rem;">0.00%</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Lucro Sacável (R$)</div>
+            <div class="metric-value" id="mProfitBrl">R$ ---</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Lucro Sacável (BTC)</div>
+            <div class="metric-value metric-accent" id="mProfitBtc">--- BTC</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">Margem LTV (50%)</div>
+            <div class="metric-value metric-yellow" id="mLtv50">R$ ---</div>
         </div>
     </div>
 
-    <div class="logs" id="historico"></div>
+    <div class="content-split">
+        <div class="chart-section">
+            <div class="time-label">VISÃO GRÁFICA DE PONTOS DE APORTE</div>
+            <button class="reset-btn" onclick="resetScale()">RESET ESCALA</button>
 
-    <div class="sync-zone">
-        <button class="btn" style="background:#222; color:#00ff88;" onclick="exportarJSON()">💾 Backup</button>
-        <input type="file" id="fileInput" style="display:none" onchange="importarJSON(event)">
-        <button class="btn" style="background:#222; color:#0077ff;" onclick="document.getElementById('fileInput').click()">📂 Restaurar</button>
+            <div class="hud-tag">
+                <div id="hudPrice" class="val-atual">PREÇO: R$ ---</div>
+                <div id="hudCandle" class="action-text">CANDLE: ---</div>
+                <div id="hudMult" class="val-mult">MULTIPLICADOR: 0.00x</div>
+                <div id="hudAction" class="action-text">RECOMENDAÇÃO: ---</div>
+                <div class="info-text">💡 Arraste para mover | Scroll para zoom</div>
+            </div>
+
+            <canvas id="chartEngine"></canvas>
+        </div>
+
+        <div class="table-section">
+            <div class="table-header-title">
+                <span>HISTÓRICO DE APORTES NO PERÍODO</span>
+                <span id="buyCount">0 APORTES</span>
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Data</th>
+                            <th>Preço BTC</th>
+                            <th>Queda</th>
+                            <th>Mult.</th>
+                            <th>Aporte (R$)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        <tr><td colspan="5" style="text-align:center; color:#555;">Carregando dados...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
 
     <script>
-        const FERIADOS_STOP = ["2026-01-01", "2026-02-16", "2026-02-17", "2026-04-03", "2026-04-21", "2026-05-01", "2026-06-24", "2026-07-02", "2026-09-07", "2026-10-12", "2026-11-02", "2026-11-15", "2026-12-25"];
+        let chartEngine = null;
+        let ws = null;
+        let rawKlinesData = [];
 
-        // --- SISTEMA DE RESGATE DE DADOS (CORRIGIDO) ---
-        let db = JSON.parse(localStorage.getItem('blindagem_quantum_btc_v2'));
+        // Carrega as últimas configurações salvas no navegador
+        function loadSavedSettings() {
+            const savedAporte = localStorage.getItem('skynet_aporte_base');
+            const savedDate = localStorage.getItem('skynet_start_date');
 
-        if (!db) {
-            // Se não achou a versão nova, vasculha as versões anteriores
-            let v1 = localStorage.getItem('blindagem_quantum_btc_v1'); // Versão de hoje
-            let v18 = localStorage.getItem('blindagem_quantum_final_v18'); // Versão antiga
-            
-            if (v1) {
-                db = JSON.parse(v1);
-            } else if (v18) {
-                db = JSON.parse(v18);
-            } else {
-                // Se não tem nada mesmo, começa do zero
-                db = { tesouroTotal: 0, logsMes: [], historicoLogs: [] };
+            if (savedAporte) {
+                document.getElementById('baseAporteInput').value = savedAporte;
             }
-            // Salva na versão nova para não precisar procurar de novo
-            localStorage.setItem('blindagem_quantum_btc_v2', JSON.stringify(db));
-        }
-        // ------------------------------------------------
-
-        let meuChart;
-        let precoBTC = 600000; 
-
-        // API Binance
-        async function fetchPrice() {
-            try {
-                const res = await fetch('https://api.binance.com/api/v3/ticker/price?symbol=BTCBRL');
-                const data = await res.json();
-                precoBTC = parseFloat(data.price);
-                document.getElementById('tickerDisplay').innerText = `BTC: R$ ${precoBTC.toLocaleString('pt-BR')}`;
-                
-                const valBuy = parseFloat(document.getElementById('valorBtcCompra').value) || 0;
-                if(valBuy > 0) {
-                    const estSats = (valBuy / precoBTC) * 100000000;
-                    document.getElementById('previewBtc').innerText = `≈ ${Math.floor(estSats).toLocaleString()} sats`;
-                }
-                render(); 
-            } catch (e) { console.log("Erro API BTC", e); }
-        }
-        setInterval(fetchPrice, 30000); 
-        fetchPrice(); 
-
-        function save() { localStorage.setItem('blindagem_quantum_btc_v2', JSON.stringify(db)); render(); }
-
-        function lancar() {
-            const b = parseFloat(document.getElementById('valorBruto').value);
-            if (!b) return;
-            let t = b > 3000 ? 0.20 : (b > 1000 ? 0.13 : 0.06);
-            db.logsMes.push({ id: Date.now(), tipo: 'rec', valor: b * t, label: `USG: R$ ${b}`, data: document.getElementById('dataTurno').value });
-            document.getElementById('valorBruto').value = ''; save();
-        }
-
-        function lancarGasto() {
-            const v = parseFloat(document.getElementById('extraInput').value);
-            if (!v) return;
-            db.logsMes.push({ id: Date.now(), tipo: 'gasto', valor: -v, label: `SAÍDA`, data: document.getElementById('dataGasto').value });
-            document.getElementById('extraInput').value = ''; save();
-        }
-
-        function comprarBTC() {
-            const v = parseFloat(document.getElementById('valorBtcCompra').value);
-            if (!v || v <= 0) return;
-            
-            const satsComprados = Math.floor((v / precoBTC) * 100000000);
-            
-            db.logsMes.push({ 
-                id: Date.now(), 
-                tipo: 'btc_buy', 
-                valor: -v, 
-                sats: satsComprados,
-                label: `COMPRA BTC`, 
-                data: new Date().toISOString().split('T')[0] 
-            });
-            
-            document.getElementById('valorBtcCompra').value = '';
-            alert(`🦁 Ordem Executada!\nConversão: R$ ${v} -> ${satsComprados} sats`);
-            save();
-        }
-
-        function apagarItem(id) {
-            if(confirm("Remover este lançamento?")) {
-                db.logsMes = db.logsMes.filter(l => l.id !== id);
-                save();
+            if (savedDate) {
+                document.getElementById('startDate').value = savedDate;
             }
         }
 
-        function render() {
-            let saldoBRL = db.tesouroTotal; 
-            let saldoSats = 0;
+        // Salva as configurações localmente e reprocessa o motor
+        function saveAndRefresh() {
+            const aporteVal = document.getElementById('baseAporteInput').value;
+            const dateVal = document.getElementById('startDate').value;
 
-            // Calcula saldos segregados
-            db.logsMes.forEach(l => {
-                saldoBRL += l.valor; 
-                if(l.sats) saldoSats += l.sats; 
-            });
+            localStorage.setItem('skynet_aporte_base', aporteVal);
+            localStorage.setItem('skynet_start_date', dateVal);
 
-            // Valor atual dos sats
-            const valorSatsEmReais = (saldoSats / 100000000) * precoBTC;
-            const totalAgora = saldoBRL + valorSatsEmReais;
-            
-            const simSaida = parseFloat(document.getElementById('extraInput').value) || 0;
-            
-            const entradas = db.logsMes.filter(l => l.tipo === 'rec');
-            const nTurnos = entradas.length;
-            const somaEntradas = entradas.reduce((s, l) => s + l.valor, 0);
-            const media = nTurnos > 0 ? (somaEntradas / nTurnos) : 0; 
+            refreshEngine();
+        }
 
-            // Dias Úteis
-            const hoje = new Date();
-            const fimMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
-            let tRestantes = 0; let diasT = 0;
-            for (let d = hoje.getDate() + 1; d <= fimMes; d++) {
-                let dataCheck = new Date(hoje.getFullYear(), hoje.getMonth(), d);
-                if (!FERIADOS_STOP.includes(dataCheck.toISOString().split('T')[0])) {
-                    let s = dataCheck.getDay();
-                    if (s >= 1 && s <= 5) { tRestantes += 2; diasT++; }
-                    else if (s === 6) { tRestantes += 1; diasT++; }
+        function resetScale() {
+            if(!chartEngine) return;
+            chartEngine.options.scales.x.min = undefined; 
+            chartEngine.options.scales.x.max = undefined;
+            chartEngine.options.scales.y.min = undefined; 
+            chartEngine.options.scales.y.max = undefined;
+            chartEngine.update('none');
+        }
+
+        function calculateSMA(data, period) {
+            let sma = [];
+            for (let i = 0; i < data.length; i++) {
+                if (i < period - 1) {
+                    sma.push(null);
+                } else {
+                    let sum = 0;
+                    for (let j = 0; j < period; j++) {
+                        sum += data[i - j];
+                    }
+                    sma.push(sum / period);
                 }
             }
-
-            const estFinal = totalAgora + (tRestantes * media) - simSaida;
-
-            // --- ATUALIZAÇÃO DA UI ---
-            document.getElementById('totalGeral').innerText = totalAgora.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-            document.getElementById('saldoCaixa').innerText = saldoBRL.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-            document.getElementById('saldoSatsDisplay').innerHTML = `${saldoSats.toLocaleString()} sats<br><small style="font-weight:normal; opacity:0.7">≈ ${valorSatsEmReais.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</small>`;
-            document.getElementById('projecaoFinal').innerText = estFinal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-            
-            if(media === 0) {
-                 document.getElementById('infoDias').innerHTML = `Faltam <b>${diasT} dias</b>. Lance o primeiro turno.`;
-            } else {
-                 document.getElementById('infoDias').innerHTML = `Faltam <b>${diasT} dias</b> (${tRestantes} turnos). Média USG: <b>R$ ${media.toFixed(2)}</b>`;
-            }
-
-            if (simSaida > 0 && media > 0) {
-                document.getElementById('painelImpacto').style.display = 'block';
-                document.getElementById('btnLancarGasto').style.display = 'block';
-                document.getElementById('painelImpacto').innerHTML = `⚠️ Essa saída custa <b>${(simSaida / media).toFixed(1)} TURNOS</b> de trabalho.`;
-            } else {
-                document.getElementById('painelImpacto').style.display = 'none';
-                document.getElementById('btnLancarGasto').style.display = 'none';
-            }
-
-            document.getElementById('historico').innerHTML = db.logsMes.slice().reverse().map(l => {
-                let valorHtml = '';
-                if(l.tipo === 'rec') valorHtml = `<b style="color:var(--accent)">+${l.valor.toFixed(2)}</b>`;
-                else if(l.tipo === 'btc_buy') valorHtml = `<div style="text-align:right"><b style="color:var(--btc)">+${l.sats} sats</b><br><small style="color:#666">-${Math.abs(l.valor).toFixed(2)} R$ (Caixa)</small></div>`;
-                else valorHtml = `<b style="color:var(--danger)">${l.valor.toFixed(2)}</b>`;
-                
-                return `
-                <div class="item">
-                    <span>${l.data.split('-').reverse().slice(0,2).join('/')} - ${l.label}</span>
-                    <div style="display:flex; align-items:center; gap:10px;">
-                        ${valorHtml}
-                        <span class="btn-del" onclick="apagarItem(${l.id})">✕</span>
-                    </div>
-                </div>
-            `}).join('');
-
-            updateChart(saldoBRL, saldoSats, media, simSaida);
+            return sma;
         }
 
-        function updateChart(saldoBRLTotal, saldoSatsTotal, mediaB, simSaida) {
-            let labels = []; let dReal = []; let dProj = [];
-            let acBRL = db.tesouroTotal;
-            let acSats = 0;
-
-            const logs = [...db.historicoLogs, ...db.logsMes].sort((a,b) => new Date(a.data) - new Date(b.data));
-            
-            logs.forEach(l => { 
-                acBRL += l.valor; 
-                if(l.sats) acSats += l.sats;
-                
-                let valMomento = acBRL + ((acSats/100000000) * precoBTC);
-                
-                labels.push(l.data.split('-')[2]); 
-                dReal.push(valMomento); 
-                dProj.push(null); 
-            });
-
-            const hoje = new Date();
-            const fimMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
-            let acProj = (acBRL + ((acSats/100000000) * precoBTC)) - simSaida;
-            dProj[dProj.length - 1] = dReal[dReal.length - 1];
-
-            for (let d = hoje.getDate() + 1; d <= fimMes; d++) {
-                let dataP = new Date(hoje.getFullYear(), hoje.getMonth(), d);
-                let tDia = 0;
-                if (!FERIADOS_STOP.includes(dataP.toISOString().split('T')[0])) {
-                    let s = dataP.getDay();
-                    tDia = (s >= 1 && s <= 5) ? 2 : (s === 6 ? 1 : 0);
+        function initChart() {
+            const canvas = document.getElementById('chartEngine');
+            const ds = [
+                {
+                    label: 'Aportes (Candles Vermelhos)',
+                    data: [],
+                    borderColor: 'transparent',
+                    backgroundColor: '#00ff41',
+                    pointRadius: 3,
+                    pointHoverRadius: 6,
+                    showLine: false,
+                    order: 1
+                },
+                {
+                    label: 'Preço BTC (BRL)',
+                    data: [],
+                    borderColor: '#ffffff',
+                    borderWidth: 1.5,
+                    pointRadius: 0,
+                    order: 2
+                },
+                {
+                    label: 'SMA 200 Dias',
+                    data: [],
+                    borderColor: '#00ffff',
+                    borderWidth: 1.2,
+                    borderDash: [5, 5],
+                    pointRadius: 0,
+                    order: 3
+                },
+                {
+                    label: 'SMA 34 Semanal',
+                    data: [],
+                    borderColor: '#f59e0b',
+                    borderWidth: 1.2,
+                    borderDash: [2, 2],
+                    pointRadius: 0,
+                    order: 4
                 }
-                acProj += (tDia * mediaB);
-                labels.push(d.toString()); dReal.push(null); dProj.push(acProj);
-            }
+            ];
 
-            if (meuChart) meuChart.destroy();
-            meuChart = new Chart(document.getElementById('meuGrafico'), {
+            chartEngine = new Chart(canvas.getContext('2d'), {
                 type: 'line',
-                data: { labels, datasets: [
-                    { data: dReal, borderColor: '#00ff88', tension: 0.3, fill: true, backgroundColor: 'rgba(0, 255, 136, 0.05)', pointRadius: 2 },
-                    { data: dProj, borderColor: '#00d4ff', borderDash: [5, 5], tension: 0.3, pointRadius: 0 }
-                ]},
-                options: { 
-                    maintainAspectRatio: false, 
-                    plugins: { legend: { display: false } }, 
+                data: { datasets: ds },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    interaction: { mode: 'nearest', intersect: false, axis: 'x' },
                     scales: { 
-                        y: { display: false }, 
-                        x: { grid: { display: false }, ticks: { color: '#444', font: { size: 8 } } } 
+                        x: { type: 'time', grid: { display: false }, ticks: { color: '#555' } }, 
+                        y: { position: 'right', grid: { color: '#111' }, ticks: { color: '#888' } } 
                     },
-                    animation: false 
+                    plugins: { 
+                        legend: { display: false }, 
+                        tooltip: { 
+                            enabled: true, 
+                            backgroundColor: 'rgba(0,0,0,0.95)', 
+                            titleColor: '#00ff41', 
+                            callbacks: { 
+                                label: (ctx) => `${ctx.dataset.label}: R$ ${ctx.parsed.y.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`
+                            } 
+                        } 
+                    }
                 }
             });
+
+            let state = { drag: false, lx: 0, ly: 0 };
+            
+            const move = (ex, ey) => {
+                if(!state.drag) return;
+                const s = chartEngine.scales;
+                const dx = ((ex - state.lx) / s.x.width) * (s.x.max - s.x.min);
+                const dy = ((ey - state.ly) / s.y.height) * (s.y.max - s.y.min);
+                
+                chartEngine.options.scales.x.min = (chartEngine.options.scales.x.min || s.x.min) - dx;
+                chartEngine.options.scales.x.max = (chartEngine.options.scales.x.max || s.x.max) - dx;
+                chartEngine.options.scales.y.min = (chartEngine.options.scales.y.min || s.y.min) + dy;
+                chartEngine.options.scales.y.max = (chartEngine.options.scales.y.max || s.y.max) + dy;
+                
+                state.lx = ex; 
+                state.ly = ey;
+                chartEngine.update('none');
+            };
+
+            canvas.addEventListener('mousedown', e => { state.drag = true; state.lx = e.clientX; state.ly = e.clientY; });
+            window.addEventListener('mouseup', () => state.drag = false);
+            canvas.addEventListener('mousemove', e => move(e.clientX, e.clientY));
+            
+            canvas.addEventListener('wheel', e => {
+                e.preventDefault();
+                const s = chartEngine.scales, f = e.deltaY > 0 ? 1.1 : 0.9;
+                const xr = (s.x.max - s.x.min) * f, yr = (s.y.max - s.y.min) * f;
+                const xm = (s.x.max + s.x.min)/2, ym = (s.y.max + s.y.min)/2;
+                
+                chartEngine.options.scales.x.min = xm - xr/2; 
+                chartEngine.options.scales.x.max = xm + xr/2;
+                chartEngine.options.scales.y.min = ym - yr/2; 
+                chartEngine.options.scales.y.max = ym + yr/2;
+                
+                chartEngine.update('none');
+            }, {passive: false});
         }
 
-        function exportarJSON() {
-            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(db));
-            const a = document.createElement('a'); a.href = dataStr; a.download = "backup_ultra_btc.json"; a.click();
-        }
+        async function loadHistoricalData() {
+            try {
+                const res = await fetch('https://api.binance.com/api/v3/klines?symbol=BTCBRL&interval=1d&limit=1000');
+                const data = await res.json();
+                
+                rawKlinesData = data.map(d => ({
+                    time: d[0],
+                    open: parseFloat(d[1]),
+                    close: parseFloat(d[4])
+                }));
 
-        function importarJSON(e) {
-            const reader = new FileReader();
-            reader.onload = (ev) => { db = JSON.parse(ev.target.result); save(); alert("Restaurado!"); };
-            reader.readAsText(e.target.files[0]);
-        }
-
-        document.getElementById('dataTurno').value = new Date().toISOString().split('T')[0];
-        document.getElementById('dataGasto').value = new Date().toISOString().split('T')[0];
-        
-        document.getElementById('valorBtcCompra').addEventListener('input', function() {
-            const val = parseFloat(this.value);
-            if(val && precoBTC > 0) {
-                 const estSats = (val / precoBTC) * 100000000;
-                 document.getElementById('previewBtc').innerText = `≈ ${Math.floor(estSats).toLocaleString()} sats`;
-            } else {
-                document.getElementById('previewBtc').innerText = '...';
+                refreshEngine();
+                connectWebSocket();
+            } catch(e) {
+                console.error("Erro klines:", e);
             }
-        });
+        }
 
+        function connectWebSocket() {
+            if(ws) ws.close();
+            ws = new WebSocket('wss://stream.binance.com:9443/ws/btcbrl@kline_1d');
+            
+            ws.onmessage = (e) => {
+                const k = JSON.parse(e.data).k;
+                const currentPrice = parseFloat(k.c);
+                const currentOpen = parseFloat(k.o);
+
+                if(rawKlinesData.length > 0) {
+                    const lastIdx = rawKlinesData.length - 1;
+                    rawKlinesData[lastIdx].close = currentPrice;
+                    rawKlinesData[lastIdx].open = currentOpen;
+                }
+
+                refreshEngine();
+            };
+        }
+
+        function refreshEngine() {
+            if(!rawKlinesData.length || !chartEngine) return;
+
+            const baseAporteVal = parseFloat(document.getElementById('baseAporteInput').value) || 100.0;
+            const startDateVal = document.getElementById('startDate').value;
+            const startTimeStamp = new Date(startDateVal + 'T00:00:00').getTime();
+
+            let priceSeries = [];
+            let buySeries = [];
+            let pricesArr = [];
+
+            let totalSpent = 0;
+            let totalBtc = 0;
+            let buyTableRows = [];
+
+            rawKlinesData.forEach(d => pricesArr.push(d.close));
+            const sma200 = calculateSMA(pricesArr, 200);
+            const sma34w = calculateSMA(pricesArr, 238);
+
+            rawKlinesData.forEach((d, i) => {
+                priceSeries.push({ x: d.time, y: d.close });
+
+                const isNeg = d.close < d.open;
+                const changePct = ((d.close - d.open) / d.open) * 100;
+
+                if (d.time >= startTimeStamp && isNeg) {
+                    let ampMult = (changePct <= -3.0) ? 2.0 : (changePct <= -1.5 ? 1.4 : 1.0);
+                    
+                    let trendMult = 1.0;
+                    const s200 = sma200[i];
+                    const s34w = sma34w[i];
+                    
+                    if (s200 !== null && s34w !== null) {
+                        if (d.close < s200 && d.close < s34w) trendMult = 1.8;
+                        else if (d.close < s200 || d.close < s34w) trendMult = 1.3;
+                    }
+
+                    const mult = ampMult * trendMult;
+                    const aporte = baseAporteVal * mult;
+                    
+                    totalSpent += aporte;
+                    totalBtc += aporte / d.close;
+
+                    buySeries.push({ x: d.time, y: d.close });
+
+                    const dateFormatted = new Date(d.time).toLocaleDateString('pt-BR');
+                    buyTableRows.unshift(`
+                        <tr>
+                            <td>${dateFormatted}</td>
+                            <td>R$ ${d.close.toLocaleString('pt-BR', {minimumFractionDigits: 0})}</td>
+                            <td style="color:#ff3333;">${changePct.toFixed(2)}%</td>
+                            <td style="color:#00ffff;">${mult.toFixed(2)}x</td>
+                            <td style="color:#00ff41; font-weight:bold;">R$ ${aporte.toLocaleString('pt-BR', {minimumFractionDigits: 2})}</td>
+                        </tr>
+                    `);
+                }
+            });
+
+            document.getElementById('tableBody').innerHTML = buyTableRows.length > 0 ? buyTableRows.join('') : '<tr><td colspan="5" style="text-align:center; color:#555;">Nenhum aporte no período selecionado.</td></tr>';
+            document.getElementById('buyCount').innerText = `${buySeries.length} APORTES`;
+
+            let sma200Series = [];
+            let sma34wSeries = [];
+
+            for(let i=0; i<rawKlinesData.length; i++) {
+                if(sma200[i] !== null) sma200Series.push({ x: rawKlinesData[i].time, y: sma200[i] });
+                if(sma34w[i] !== null) sma34wSeries.push({ x: rawKlinesData[i].time, y: sma34w[i] });
+            }
+
+            const lastK = rawKlinesData[rawKlinesData.length - 1];
+            const currentPrice = lastK.close;
+            const currentOpen = lastK.open;
+            const changePct = ((currentPrice - currentOpen) / currentOpen) * 100;
+            const isNegative = currentPrice < currentOpen;
+
+            const currSMA200 = sma200[sma200.length - 1] || 0;
+            const currSMA34W = sma34w[sma34w.length - 1] || 0;
+
+            let ampMult = 0.0;
+            let trendMult = 0.0;
+
+            if (isNegative) {
+                if (changePct > -1.5) ampMult = 1.0;
+                else if (changePct > -3.0) ampMult = 1.4;
+                else ampMult = 2.0;
+
+                if (currentPrice < currSMA200 && currentPrice < currSMA34W) trendMult = 1.8;
+                else if (currentPrice < currSMA200 || currentPrice < currSMA34W) trendMult = 1.3;
+                else trendMult = 1.0;
+            }
+
+            const totalMult = ampMult * trendMult;
+            const aporteFinal = baseAporteVal * totalMult;
+
+            const portfolioValue = totalBtc * currentPrice;
+            const profitBrl = Math.max(0, portfolioValue - totalSpent);
+            const profitBtc = currentPrice > 0 ? (profitBrl / currentPrice) : 0;
+            const roiPct = totalSpent > 0 ? ((portfolioValue - totalSpent) / totalSpent) * 100 : 0;
+            const ltv50Brl = portfolioValue * 0.50;
+
+            document.getElementById('mInvested').innerText = `R$ ${totalSpent.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+            document.getElementById('mBtc').innerText = `${totalBtc.toFixed(6)} BTC`;
+            document.getElementById('mPortfolio').innerText = `R$ ${portfolioValue.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+            
+            const roiEl = document.getElementById('mRoiPct');
+            roiEl.innerText = `${roiPct >= 0 ? '+' : ''}${roiPct.toFixed(2)}%`;
+            roiEl.style.color = roiPct >= 0 ? '#00ff41' : '#ff3333';
+
+            const profitBrlEl = document.getElementById('mProfitBrl');
+            profitBrlEl.innerText = `R$ ${profitBrl.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+            profitBrlEl.style.color = profitBrl > 0 ? '#00ff41' : '#ffffff';
+
+            const profitBtcEl = document.getElementById('mProfitBtc');
+            profitBtcEl.innerText = `${profitBtc.toFixed(6)} BTC`;
+
+            document.getElementById('mLtv50').innerText = `R$ ${ltv50Brl.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+
+            document.getElementById('mainPrice').innerText = `R$ ${currentPrice.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
+            document.getElementById('hudPrice').innerText = `PREÇO: R$ ${currentPrice.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
+            
+            const candleEl = document.getElementById('hudCandle');
+            candleEl.innerText = `CANDLE: ${isNegative ? '🔴 VERMELHO' : '🟢 VERDE'} (${changePct >= 0 ? '+' : ''}${changePct.toFixed(2)}%)`;
+            candleEl.style.color = isNegative ? '#ff3333' : '#00ff41';
+
+            document.getElementById('hudMult').innerText = `MULTIPLICADOR: ${totalMult.toFixed(2)}x`;
+
+            const actionEl = document.getElementById('hudAction');
+            if(!isNegative) {
+                actionEl.innerText = `RECOMENDAÇÃO: AGUARDAR (R$ 0,00)`;
+                actionEl.style.color = '#ffffff';
+            } else {
+                actionEl.innerText = `RECOMENDAÇÃO: APORTAR R$ ${aporteFinal.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
+                actionEl.style.color = '#00ff41';
+            }
+
+            chartEngine.data.datasets[0].data = buySeries;
+            chartEngine.data.datasets[1].data = priceSeries;
+            chartEngine.data.datasets[2].data = sma200Series;
+            chartEngine.data.datasets[3].data = sma34wSeries;
+
+            chartEngine.update('none');
+        }
+
+        window.onload = () => {
+            loadSavedSettings();
+            initChart();
+            loadHistoricalData();
+        };
     </script>
 </body>
 </html>
