@@ -3,618 +3,524 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SKYNET V58 - PERSISTÊNCIA DE CONFIGURAÇÕES</title>
-    <!-- Chart.js + Luxon Adapter para eixo temporal nativo -->
+    <title>SKYNET V-OMNI - DUAL ENGINE</title>
+    <!-- Chart.js + Date-fns Adapter -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/luxon@3/build/global/luxon.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
     <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+
         :root {
-            --bg: #000000;
-            --card: #080808;
-            --border: #222222;
-            --green: #00ff41;
-            --red: #ff3333;
-            --accent: #00ffff;
-            --yellow: #f59e0b;
-            --subtext: #888888;
+            --bg: #020408; --card: #060b13; --border: rgba(0, 255, 136, 0.2);
+            --green: #00ff88; --red: #ff4444; --cyan: #00d4ff; --yellow: #f59e0b;
+            --subtext: #647a8e; --font-mono: 'Share Tech Mono', monospace; --font-title: 'Orbitron', sans-serif;
         }
+
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { 
-            background-color: var(--bg); 
-            color: #fff; 
-            font-family: 'Verdana', sans-serif; 
-            margin: 0; 
-            height: 100vh; 
-            display: flex; 
-            flex-direction: column; 
-            overflow: hidden; 
-            touch-action: none; 
+            background: radial-gradient(circle at 50% 50%, #08101a 0%, var(--bg) 100%);
+            color: #e0e6ed; font-family: var(--font-mono); height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+        }
+
+        .scanlines {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+            background-size: 100% 4px; z-index: 999; opacity: 0.4;
         }
 
         .toolbar { 
-            background: #050505; 
-            border-bottom: 2px solid #222; 
-            padding: 5px 15px; 
-            display: flex; 
-            align-items: center; 
-            justify-content: space-between; 
-            height: 50px; 
-            flex-shrink: 0; 
+            background: rgba(6, 11, 19, 0.95); border-bottom: 1px solid var(--border);
+            padding: 8px 15px; display: flex; align-items: center; justify-content: space-between;
+            min-height: 55px; flex-shrink: 0; z-index: 100; backdrop-filter: blur(10px);
         }
-        .logo-title { font-size: 1.1rem; font-weight: 900; color: #fff; letter-spacing: 1px; }
-        .logo-sub { font-size: 0.65rem; color: var(--green); font-weight: 900; }
-        .live-price { font-size: 1.2rem; font-weight: bold; font-family: monospace; color: var(--green); }
+        .logo-title { font-family: var(--font-title); font-size: 1.1rem; font-weight: 900; letter-spacing: 1px; color: #fff; text-shadow: 0 0 10px rgba(0,255,136,0.5); }
+        .logo-sub { font-size: 0.55rem; color: var(--green); font-weight: 700; letter-spacing: 2px; }
 
-        .controls-group { display: flex; align-items: center; gap: 12px; }
+        .controls { display: flex; gap: 10px; align-items: center; }
+        .input-box { display: flex; align-items: center; gap: 5px; background: rgba(0,0,0,0.5); padding: 4px 8px; border: 1px solid rgba(0,212,255,0.3); border-radius: 3px; }
+        .input-box label { font-size: 0.65rem; color: var(--cyan); font-weight: bold; }
+        .input-box input { background: transparent; border: none; color: var(--green); font-family: var(--font-mono); font-weight: bold; font-size: 0.8rem; outline: none; width: 85px; text-align: center; }
 
-        .input-picker-box {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            background: #111;
-            padding: 4px 8px;
-            border-radius: 4px;
-            border: 1px solid #333;
+        .btn { 
+            background: rgba(12, 22, 34, 0.8); border: 1px solid rgba(0, 212, 255, 0.3); color: var(--cyan);
+            padding: 5px 12px; font-family: var(--font-mono); font-size: 0.75rem; font-weight: bold; cursor: pointer; border-radius: 2px; transition: 0.2s;
         }
-        .input-picker-box label { font-size: 0.68rem; color: var(--green); font-weight: bold; }
-        .input-picker-box input { 
-            background: #000; 
-            color: #fff; 
-            border: 1px solid var(--green); 
-            padding: 3px 6px; 
-            font-size: 0.75rem; 
-            border-radius: 3px; 
-            font-weight: bold;
-            font-family: monospace;
-        }
+        .btn:hover { background: rgba(0, 212, 255, 0.15); border-color: var(--cyan); color: #fff; box-shadow: 0 0 10px rgba(0, 212, 255, 0.4); }
+
+        .live-price { font-family: var(--font-title); font-size: 1rem; font-weight: 900; color: var(--green); text-shadow: 0 0 12px rgba(0,255,136,0.6); }
 
         .metrics-bar {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-            gap: 8px;
-            padding: 8px 15px;
-            background: #030303;
-            border-bottom: 1px solid #222;
-            flex-shrink: 0;
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px;
+            padding: 8px 15px; background: rgba(4, 8, 14, 0.9); border-bottom: 1px solid rgba(255,255,255,0.05); flex-shrink: 0;
         }
-        .metric-card {
-            background: #0a0a0a;
-            border: 1px solid #1a1a1a;
-            padding: 6px 10px;
-            border-radius: 4px;
-        }
+        .metric-card { background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.08); padding: 6px 10px; border-radius: 3px; }
         .metric-label { font-size: 0.6rem; color: var(--subtext); text-transform: uppercase; font-weight: bold; }
-        .metric-value { font-size: 0.88rem; font-weight: bold; color: #fff; margin-top: 2px; }
-        .metric-highlight { color: var(--green); }
-        .metric-accent { color: var(--accent); }
-        .metric-yellow { color: var(--yellow); }
+        .metric-value { font-size: 0.9rem; font-weight: bold; color: #fff; margin-top: 2px; }
 
-        .content-split { flex: 1; display: flex; width: 100%; height: 100%; overflow: hidden; }
+        .content-split { flex: 1; display: flex; width: 100%; height: 100%; overflow: hidden; position: relative; }
+        .chart-section { flex: 2.5; position: relative; overflow: hidden; cursor: crosshair; }
         
-        .chart-section {
-            flex: 2;
-            position: relative;
-            background: #000;
-            overflow: hidden;
-            cursor: crosshair;
-            border-right: 1px solid #222;
-        }
-
-        .table-section {
-            flex: 1;
-            min-width: 320px;
-            max-width: 420px;
-            background: #040404;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-
-        .table-header-title {
-            padding: 10px 15px;
-            background: #080808;
-            border-bottom: 1px solid #222;
-            font-size: 0.75rem;
-            font-weight: bold;
-            color: var(--green);
-            display: flex;
-            justify-content: space-between;
-        }
-
+        .table-section { flex: 1; min-width: 340px; max-width: 450px; background: rgba(4,8,14,0.95); border-left: 1px solid var(--border); display: flex; flex-direction: column; z-index: 10; }
+        .table-header-title { padding: 10px 15px; background: rgba(0,0,0,0.8); border-bottom: 1px solid var(--border); font-size: 0.75rem; font-weight: bold; color: var(--green); display: flex; justify-content: space-between; }
         .table-wrapper { flex: 1; overflow-y: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.7rem; text-align: left; }
+        th { position: sticky; top: 0; background: #08101a; color: var(--subtext); padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        td { padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,0.05); }
 
-        table { width: 100%; border-collapse: collapse; font-size: 0.72rem; text-align: left; }
-
-        th {
-            position: sticky;
-            top: 0;
-            background: #0d0d0d;
-            color: var(--subtext);
-            padding: 8px 10px;
-            border-bottom: 1px solid #222;
-            font-size: 0.65rem;
-            text-transform: uppercase;
+        .super-hud { 
+            position: absolute; top: 15px; left: 15px; pointer-events: none;
+            background: rgba(6, 12, 20, 0.85); border-left: 3px solid var(--green); padding: 12px 16px;
+            border-radius: 4px; z-index: 10; border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+            min-width: 280px; backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,0.8);
         }
-
-        td { padding: 7px 10px; border-bottom: 1px solid #111; font-family: monospace; }
-        tr:hover { background: #111111; }
-
-        .time-label { position: absolute; top: 8px; left: 15px; font-size: 0.75rem; font-weight: 900; color: var(--green); z-index: 11; }
+        .hud-title { font-family: var(--font-title); font-size: 0.65rem; color: var(--cyan); margin-bottom: 8px; border-bottom: 1px dashed rgba(0,212,255,0.3); padding-bottom: 4px; }
+        .hud-val-main { font-size: 1.1rem; color: #fff; font-weight: bold; }
+        .hud-val-target { font-size: 0.95rem; color: var(--green); margin-top: 4px; font-weight: bold; }
         
-        .hud-tag { 
-            position: absolute; 
-            top: 30px; 
-            left: 15px; 
-            pointer-events: none; 
-            background: rgba(0,0,0,0.92); 
-            border-left: 3px solid var(--green); 
-            padding: 8px 12px; 
-            border-radius: 4px; 
-            z-index: 10; 
-            border: 1px solid #222; 
-            min-width: 240px; 
-        }
-        .reset-btn { 
-            position: absolute; 
-            top: 8px; 
-            right: 15px; 
-            background: rgba(0, 255, 65, 0.1); 
-            border: 1px solid var(--green); 
-            color: var(--green); 
-            padding: 5px 12px; 
-            font-size: 0.75rem; 
-            cursor: pointer; 
-            z-index: 1000; 
-            border-radius: 3px; 
-            font-weight: bold; 
-        }
-        .reset-btn:hover { background: var(--green); color: #000; }
-
-        .val-atual { color: #fff; font-weight: 900; font-size: 1rem; }
-        .val-mult { font-weight: 900; font-size: 0.88rem; margin-top: 2px; color: var(--accent); }
-        .action-text { font-size: 0.8rem; font-weight: bold; margin-top: 3px; }
-        .info-text { font-size: 0.65rem; color: #777; margin-top: 3px; }
+        .hud-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); }
+        .hud-box { background: rgba(0,0,0,0.4); padding: 6px; border-radius: 2px; text-align: center; border: 1px solid rgba(255,255,255,0.05); }
+        .hud-box-val { font-size: 0.8rem; color: var(--cyan); font-weight: bold; margin-top:2px; }
+        
+        .dca-action { margin-top: 10px; padding: 8px; background: rgba(0, 255, 136, 0.05); border: 1px solid rgba(0, 255, 136, 0.2); border-radius: 2px; text-align: center; }
+        .dca-action-val { font-size: 0.85rem; color: var(--green); font-weight: bold; margin-top:3px;}
+        .btn-scale { position: absolute; top: 15px; right: 15px; z-index: 100; }
     </style>
 </head>
 <body>
+    <div class="scanlines"></div>
 
     <div class="toolbar">
-        <div style="line-height:1">
-            <div class="logo-title">SKYNET V58</div>
-            <div class="logo-sub">AUTO-SAVE SETTINGS ENGINE</div>
-        </div>
-
-        <div class="controls-group">
-            <div class="input-picker-box">
-                <label for="baseAporteInput">APORTE BASE (R$):</label>
-                <input type="number" id="baseAporteInput" value="100" min="1" step="10" style="width: 75px;" oninput="saveAndRefresh()">
+        <div><div class="logo-title">SKYNET V-OMNI</div><div class="logo-sub">DUAL CORE: 1W DARWIN + 1D DCA</div></div>
+        
+        <div class="controls">
+            <div class="input-box">
+                <label>APORTE (R$):</label>
+                <input type="number" id="baseAporte" value="100" min="1" onchange="refreshAll()">
+            </div>
+            <div class="input-box">
+                <label>INÍCIO:</label>
+                <input type="date" id="startDate" value="2022-01-01" onchange="refreshAll()">
+            </div>
+            <div class="input-box" style="margin-left:10px;">
+                <label>LIMIAR (%):</label>
+                <input type="number" id="minFitLimit" value="66" min="1" max="100" style="width:40px" onchange="refreshAll()">
             </div>
 
-            <div class="input-picker-box">
-                <label for="startDate">INÍCIO APORTES:</label>
-                <input type="date" id="startDate" value="2026-01-01" onchange="saveAndRefresh()">
-            </div>
+            <button class="btn" onclick="stepTime(1)">◀ -1 SEM</button>
+            <button class="btn" onclick="stepTime(-1)">+1 SEM ▶</button>
+            <button class="btn" style="color:var(--red); border-color:var(--red)" onclick="resetTime()">LIVE</button>
         </div>
 
-        <div class="live-price" id="mainPrice">R$ ---.---</div>
+        <div class="live-price" id="mainPrice">SINC...</div>
     </div>
 
-    <!-- Painel de Métricas -->
+    <!-- MÉTRICAS (CÁLCULO 100% DIÁRIO) -->
     <div class="metrics-bar">
-        <div class="metric-card">
-            <div class="metric-label">Total Investido</div>
-            <div class="metric-value" id="mInvested">R$ ---</div>
-        </div>
-        <div class="metric-card">
-            <div class="metric-label">BTC Acumulado</div>
-            <div class="metric-value metric-accent" id="mBtc">--- BTC</div>
-        </div>
-        <div class="metric-card">
-            <div class="metric-label">Patrimônio Atual</div>
-            <div class="metric-value metric-highlight" id="mPortfolio">R$ ---</div>
-        </div>
-        <div class="metric-card">
-            <div class="metric-label">Valorização (%)</div>
-            <div class="metric-value" id="mRoiPct" style="font-size:1.05rem;">0.00%</div>
-        </div>
-        <div class="metric-card">
-            <div class="metric-label">Lucro Sacável (R$)</div>
-            <div class="metric-value" id="mProfitBrl">R$ ---</div>
-        </div>
-        <div class="metric-card">
-            <div class="metric-label">Lucro Sacável (BTC)</div>
-            <div class="metric-value metric-accent" id="mProfitBtc">--- BTC</div>
-        </div>
-        <div class="metric-card">
-            <div class="metric-label">Margem LTV (50%)</div>
-            <div class="metric-value metric-yellow" id="mLtv50">R$ ---</div>
-        </div>
+        <div class="metric-card"><div class="metric-label">Total Investido</div><div class="metric-value" id="mInvested">R$ ---</div></div>
+        <div class="metric-card"><div class="metric-label">BTC Acumulado</div><div class="metric-value" style="color:var(--cyan)" id="mBtc">--- BTC</div></div>
+        <div class="metric-card"><div class="metric-label">Patrimônio Atual</div><div class="metric-value" style="color:var(--green)" id="mPortfolio">R$ ---</div></div>
+        <div class="metric-card"><div class="metric-label">Valorização (%)</div><div class="metric-value" id="mRoiPct">0.00%</div></div>
+        <div class="metric-card"><div class="metric-label">Lucro Líquido</div><div class="metric-value" id="mProfitBrl">R$ ---</div></div>
+        <div class="metric-card"><div class="metric-label">Custo Médio (BTC)</div><div class="metric-value" style="color:var(--yellow)" id="mAvgPrice">R$ ---</div></div>
     </div>
 
     <div class="content-split">
         <div class="chart-section">
-            <div class="time-label">VISÃO GRÁFICA DE PONTOS DE APORTE</div>
-            <button class="reset-btn" onclick="resetScale()">RESET ESCALA</button>
+            <button class="btn btn-scale" onclick="resetScale()">CENTRAR GRÁFICO</button>
+            
+            <div class="super-hud">
+                <div class="hud-title">V-DARWIN (COMPETIÇÃO ESTRUTURAL 1W)</div>
+                <div class="hud-val-main" id="hudPrice">PREÇO ATUAL: R$ ---</div>
+                <div class="hud-val-target" id="hudTarget">ALVO (VENCEDOR): R$ ---</div>
+                <div style="font-size:0.75rem; color:#aaa; margin-top:2px;" id="hudDist">DISTÂNCIA ALVO: ---</div>
+                
+                <div class="hud-grid">
+                    <div class="hud-box"><div style="font-size:0.55rem;color:#888;">ROTA DOMINANTE</div><div class="hud-box-val" id="hudGhost">---</div></div>
+                    <div class="hud-box"><div style="font-size:0.55rem;color:#888;">COESÃO DA ROTA</div><div class="hud-box-val" style="color:var(--green)" id="hudCohesion">---</div></div>
+                </div>
 
-            <div class="hud-tag">
-                <div id="hudPrice" class="val-atual">PREÇO: R$ ---</div>
-                <div id="hudCandle" class="action-text">CANDLE: ---</div>
-                <div id="hudMult" class="val-mult">MULTIPLICADOR: 0.00x</div>
-                <div id="hudAction" class="action-text">RECOMENDAÇÃO: ---</div>
-                <div class="info-text">💡 Arraste para mover | Scroll para zoom</div>
+                <div class="dca-action">
+                    <div style="font-size:0.65rem; color:#aaa; font-weight:bold;">SKYNET V58 (OPERAÇÃO DIÁRIA 1D)</div>
+                    <div class="dca-action-val" id="hudDcaAction">RECOMENDAÇÃO: ---</div>
+                    <div style="font-size:0.6rem; color:#888; margin-top:4px;" id="hudDcaStatus">---</div>
+                </div>
             </div>
-
-            <canvas id="chartEngine"></canvas>
+            <canvas id="chartOmni"></canvas>
         </div>
 
         <div class="table-section">
-            <div class="table-header-title">
-                <span>HISTÓRICO DE APORTES NO PERÍODO</span>
-                <span id="buyCount">0 APORTES</span>
-            </div>
+            <div class="table-header-title"><span>APORTES V58 (DIÁRIO)</span><span id="buyCount">0</span></div>
             <div class="table-wrapper">
                 <table>
-                    <thead>
-                        <tr>
-                            <th>Data</th>
-                            <th>Preço BTC</th>
-                            <th>Queda</th>
-                            <th>Mult.</th>
-                            <th>Aporte (R$)</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tableBody">
-                        <tr><td colspan="5" style="text-align:center; color:#555;">Carregando dados...</td></tr>
-                    </tbody>
+                    <thead><tr><th>Data</th><th>Preço</th><th>Queda(1D)</th><th>Mult.</th><th>Aporte</th></tr></thead>
+                    <tbody id="tableBody"><tr><td colspan="5" style="text-align:center;color:#555;">Sincronizando motores...</td></tr></tbody>
                 </table>
             </div>
         </div>
     </div>
 
     <script>
-        let chartEngine = null;
-        let ws = null;
-        let rawKlinesData = [];
+        let chartOmni = null;
+        let histWeekly = []; // Motor Macro
+        let histDaily = [];  // Motor de Tiro
+        let timeShift = 0;   // Em Semanas
+        
+        let sma200D = []; // 200 dias (Motor V58)
+        let sma238D = []; // 34 semanas * 7 = 238 dias (Motor V58)
 
-        // Carrega as últimas configurações salvas no navegador
-        function loadSavedSettings() {
-            const savedAporte = localStorage.getItem('skynet_aporte_base');
-            const savedDate = localStorage.getItem('skynet_start_date');
-
-            if (savedAporte) {
-                document.getElementById('baseAporteInput').value = savedAporte;
-            }
-            if (savedDate) {
-                document.getElementById('startDate').value = savedDate;
-            }
-        }
-
-        // Salva as configurações localmente e reprocessa o motor
-        function saveAndRefresh() {
-            const aporteVal = document.getElementById('baseAporteInput').value;
-            const dateVal = document.getElementById('startDate').value;
-
-            localStorage.setItem('skynet_aporte_base', aporteVal);
-            localStorage.setItem('skynet_start_date', dateVal);
-
-            refreshEngine();
-        }
-
-        function resetScale() {
-            if(!chartEngine) return;
-            chartEngine.options.scales.x.min = undefined; 
-            chartEngine.options.scales.x.max = undefined;
-            chartEngine.options.scales.y.min = undefined; 
-            chartEngine.options.scales.y.max = undefined;
-            chartEngine.update('none');
-        }
-
+        // CÁLCULO DE MÉDIAS GENÉRICO
         function calculateSMA(data, period) {
             let sma = [];
             for (let i = 0; i < data.length; i++) {
-                if (i < period - 1) {
-                    sma.push(null);
-                } else {
+                if (i < period - 1) sma.push(null);
+                else {
                     let sum = 0;
-                    for (let j = 0; j < period; j++) {
-                        sum += data[i - j];
-                    }
+                    for (let j = 0; j < period; j++) sum += data[i - j].c;
                     sma.push(sum / period);
                 }
             }
             return sma;
         }
 
-        function initChart() {
-            const canvas = document.getElementById('chartEngine');
-            const ds = [
-                {
-                    label: 'Aportes (Candles Vermelhos)',
-                    data: [],
-                    borderColor: 'transparent',
-                    backgroundColor: '#00ff41',
-                    pointRadius: 3,
-                    pointHoverRadius: 6,
-                    showLine: false,
-                    order: 1
-                },
-                {
-                    label: 'Preço BTC (BRL)',
-                    data: [],
-                    borderColor: '#ffffff',
-                    borderWidth: 1.5,
-                    pointRadius: 0,
-                    order: 2
-                },
-                {
-                    label: 'SMA 200 Dias',
-                    data: [],
-                    borderColor: '#00ffff',
-                    borderWidth: 1.2,
-                    borderDash: [5, 5],
-                    pointRadius: 0,
-                    order: 3
-                },
-                {
-                    label: 'SMA 34 Semanal',
-                    data: [],
-                    borderColor: '#f59e0b',
-                    borderWidth: 1.2,
-                    borderDash: [2, 2],
-                    pointRadius: 0,
-                    order: 4
-                }
-            ];
+        // DOWNLOAD PARALELO DOS DOIS TIME-FRAMES
+        async function fetchBinanceData() {
+            try {
+                const [resW, resD] = await Promise.all([
+                    fetch(`https://api.binance.com/api/v3/klines?symbol=BTCBRL&interval=1w&limit=1000`),
+                    fetch(`https://api.binance.com/api/v3/klines?symbol=BTCBRL&interval=1d&limit=1000`)
+                ]);
+                
+                const dataW = await resW.json();
+                const dataD = await resD.json();
+                
+                histWeekly = dataW.map(d => ({ x: d[0], o: parseFloat(d[1]), h: parseFloat(d[2]), l: parseFloat(d[3]), c: parseFloat(d[4]) }));
+                histDaily = dataD.map(d => ({ x: d[0], o: parseFloat(d[1]), h: parseFloat(d[2]), l: parseFloat(d[3]), c: parseFloat(d[4]) }));
+                
+                // V58: Cálculos de Médias baseados no Diário
+                sma200D = calculateSMA(histDaily, 200);
+                sma238D = calculateSMA(histDaily, 238);
 
-            chartEngine = new Chart(canvas.getContext('2d'), {
+                refreshAll();
+            } catch(e) { console.error("Erro API:", e); document.getElementById('mainPrice').innerText = "ERRO API"; }
+        }
+
+        // V-DARWIN CORE (Trabalha exclusivo com Semanal)
+        function calcRobustError(curData, candData) { 
+            let s = 0; const curBase = curData[0].c; const candBase = candData[0].c;
+            for(let i=0; i<curData.length; i++) s += Math.abs(((curData[i].c - curBase)/curBase) - ((candData[i].c - candBase)/candBase));
+            return s; 
+        }
+
+        function findGhosts(hist, targetIdx, pLen = 40, fLen = 40) {
+            const step = hist[1].x - hist[0].x;
+            const curSlice = hist.slice(targetIdx - pLen, targetIdx);
+            const anchorPrice = hist[targetIdx].c;
+            let allMatches = [];
+            const maxSearch = targetIdx - pLen - fLen - 1;
+
+            if (maxSearch <= 0) return null;
+            for(let i=0; i<maxSearch; i++) {
+                const sample = hist.slice(i, i + pLen);
+                if(sample.length < pLen) continue;
+                allMatches.push({ idx: i, error: calcRobustError(curSlice, sample) });
+            }
+
+            allMatches.sort((a, b) => a.error - b.error);
+            let topK = [];
+            for (let m of allMatches) {
+                if (!topK.some(t => Math.abs(t.idx - m.idx) < (pLen * 0.75))) { topK.push(m); if (topK.length === 3) break; }
+            }
+
+            if (!topK.length) return null;
+            let ghosts = [];
+            topK.forEach((m, i) => {
+                const fut = hist.slice(m.idx + pLen, m.idx + pLen + fLen);
+                if (!fut.length) return;
+                const bR = hist[m.idx + pLen - 1].c; 
+                ghosts.push({ 
+                    id: `FANTASMA ${i+1}`, 
+                    points: fut.map((d, k) => ({ x: hist[targetIdx].x + ((k+1) * step), y: anchorPrice * (1 + (d.c - bR)/bR) }))
+                });
+            });
+            return ghosts.length ? { anchorIdx: targetIdx, ghosts: ghosts } : null;
+        }
+
+        function getDarwinState(histSlice) {
+            const minFit = parseFloat(document.getElementById('minFitLimit').value) || 66;
+            let ensemble = null; const pLen = 40, fLen = 40;
+            const endIdx = histSlice.length - 1;
+            const startIdx = Math.max(pLen + 10, endIdx - 300);
+
+            for (let i = startIdx; i <= endIdx; i++) {
+                let reset = false;
+                if (ensemble) {
+                    let elapsed = i - ensemble.anchorIdx;
+                    if (elapsed >= fLen) reset = true;
+                    else {
+                        const act = histWeekly.slice(ensemble.anchorIdx, i + 1);
+                        let bestC = -1, winIdx = -1;
+                        ensemble.ghosts.forEach((g, idx) => {
+                            let mape = 0, count = 0;
+                            act.forEach((a, k) => { if(g.points[k]) { mape += Math.abs(a.c - g.points[k].y)/a.c; count++; }});
+                            let c = Math.max(0, 100 - ((count>0 ? mape/count : 1) * 150));
+                            g.currentCohesion = c;
+                            if (c > bestC) { bestC = c; winIdx = idx; }
+                        });
+                        if (winIdx !== -1) { ensemble.winnerIndex = winIdx; ensemble.winnerCohesion = bestC; }
+                        if (bestC < minFit) reset = true;
+                    }
+                }
+                if (!ensemble || reset) {
+                    ensemble = findGhosts(histWeekly, i, pLen, fLen);
+                    if(ensemble) { ensemble.winnerIndex = 0; ensemble.winnerCohesion = 100; }
+                }
+            }
+            return ensemble;
+        }
+
+        // --- CÉREBRO CENTRAL ---
+        function refreshAll() {
+            if(!histWeekly.length || !histDaily.length || !chartOmni) return;
+
+            // 1. Definição do Tempo (Sincronizado via TimeShift do Semanal)
+            const evalEndWIdx = timeShift > 0 ? (histWeekly.length - 1) - timeShift : (histWeekly.length - 1);
+            const currentWeeklyCandle = histWeekly[evalEndWIdx];
+            
+            // O tempo de corte para o diário é o fim exato da semana calculada
+            const cutoffTime = currentWeeklyCandle.x + (7 * 24 * 60 * 60 * 1000) - 1;
+            
+            // Fatiar arrays para simular o tempo correto
+            const sliceWeekly = histWeekly.slice(0, evalEndWIdx + 1);
+            const sliceDaily = histDaily.filter(d => d.x <= cutoffTime);
+
+            const currPriceW = currentWeeklyCandle.c;
+            document.getElementById('mainPrice').innerText = `R$ ${currPriceW.toLocaleString('pt-BR', {maximumFractionDigits:0})}`;
+            document.getElementById('mainPrice').style.color = timeShift > 0 ? "var(--yellow)" : "var(--green)";
+
+            // 2. DARWIN ENGINE (Processamento Semanal)
+            const darwinState = getDarwinState(sliceWeekly);
+
+            // 3. V58 DCA ENGINE (Processamento 100% Diário)
+            const baseAporte = parseFloat(document.getElementById('baseAporte').value) || 100;
+            const startTimeStamp = new Date(document.getElementById('startDate').value + 'T00:00:00').getTime();
+
+            let totalSpent = 0, totalBtc = 0;
+            let buyDots = []; // Pontos exatos no diário para injetar no gráfico semanal
+            let tableRows = [];
+
+            sliceDaily.forEach((d, i) => {
+                const changePct = ((d.c - d.o) / d.o) * 100;
+                
+                // LÓGICA V58 DIÁRIA
+                if (d.x >= startTimeStamp && d.c < d.o) {
+                    let amp = changePct <= -3.0 ? 2.0 : (changePct <= -1.5 ? 1.4 : 1.0);
+                    let trend = 1.0;
+                    
+                    const s200 = sma200D[i], s238 = sma238D[i];
+                    if (s200 && s238) {
+                        if (d.c < s200 && d.c < s238) trend = 1.8;
+                        else if (d.c < s200 || d.c < s238) trend = 1.3;
+                    }
+                    
+                    const mult = amp * trend;
+                    const aporte = baseAporte * mult;
+                    
+                    totalSpent += aporte; totalBtc += (aporte / d.c);
+                    buyDots.push({ x: d.x, y: d.c }); // Dot diário (eixo X lida com ms perfeitamente)
+
+                    tableRows.unshift(`<tr>
+                        <td>${new Date(d.x).toLocaleDateString('pt-BR')}</td>
+                        <td>R$ ${d.c.toLocaleString('pt-BR', {maximumFractionDigits:0})}</td>
+                        <td style="color:var(--red)">${changePct.toFixed(2)}%</td>
+                        <td style="color:var(--cyan)">${mult.toFixed(2)}x</td>
+                        <td style="color:var(--green)">R$ ${aporte.toFixed(2)}</td>
+                    </tr>`);
+                }
+            });
+
+            // 4. ATUALIZAR MÉTRICAS (Refletindo o V58 Diário)
+            const lastDailyCandle = sliceDaily[sliceDaily.length - 1];
+            const portValue = totalBtc * lastDailyCandle.c;
+            const roi = totalSpent > 0 ? ((portValue - totalSpent) / totalSpent) * 100 : 0;
+            const avgPrice = totalBtc > 0 ? totalSpent / totalBtc : 0;
+            
+            document.getElementById('mInvested').innerText = `R$ ${totalSpent.toLocaleString('pt-BR', {maximumFractionDigits:0})}`;
+            document.getElementById('mBtc').innerText = `${totalBtc.toFixed(6)} BTC`;
+            document.getElementById('mPortfolio').innerText = `R$ ${portValue.toLocaleString('pt-BR', {maximumFractionDigits:0})}`;
+            document.getElementById('mRoiPct').innerText = `${roi>=0?'+':''}${roi.toFixed(2)}%`;
+            document.getElementById('mRoiPct').style.color = roi >= 0 ? "var(--green)" : "var(--red)";
+            document.getElementById('mProfitBrl').innerText = `R$ ${Math.max(0, portValue - totalSpent).toLocaleString('pt-BR', {maximumFractionDigits:0})}`;
+            document.getElementById('mAvgPrice').innerText = `R$ ${avgPrice.toLocaleString('pt-BR', {maximumFractionDigits:0})}`;
+            
+            document.getElementById('tableBody').innerHTML = tableRows.length ? tableRows.join('') : '<tr><td colspan="5" style="text-align:center;">Nenhum aporte no período.</td></tr>';
+            document.getElementById('buyCount').innerText = `${buyDots.length} APORTES`;
+
+            // 5. ATUALIZAR HUD COMBINADO
+            document.getElementById('hudPrice').innerText = `PREÇO ATUAL: R$ ${currPriceW.toLocaleString('pt-BR', {maximumFractionDigits:0})}`;
+            
+            // Darwin no HUD
+            if(darwinState) {
+                const wG = darwinState.ghosts[darwinState.winnerIndex];
+                const target = wG && wG.points.length ? wG.points[wG.points.length-1].y : currPriceW;
+                const dist = ((target - currPriceW)/currPriceW*100).toFixed(2);
+                document.getElementById('hudTarget').innerText = `ALVO (VENCEDOR): R$ ${target.toLocaleString('pt-BR', {maximumFractionDigits:0})}`;
+                document.getElementById('hudDist').innerText = `DISTÂNCIA ALVO: ${dist>0?'+':''}${dist}%`;
+                document.getElementById('hudGhost').innerText = wG.id;
+                document.getElementById('hudCohesion').innerText = `${darwinState.winnerCohesion.toFixed(1)}%`;
+            }
+
+            // V58 Action no HUD (Analisa o candle DIÁRIO atual)
+            const cChange = ((lastDailyCandle.c - lastDailyCandle.o) / lastDailyCandle.o) * 100;
+            if(lastDailyCandle.c >= lastDailyCandle.o) {
+                document.getElementById('hudDcaAction').innerText = "AGUARDAR";
+                document.getElementById('hudDcaAction').style.color = "#888";
+                document.getElementById('hudDcaStatus').innerText = `(V58) Último dia fechou verde (${cChange.toFixed(2)}%)`;
+            } else {
+                let amp = cChange <= -3.0 ? 2.0 : (cChange <= -1.5 ? 1.4 : 1.0);
+                let t = 1.0;
+                const cS200 = sma200D[sliceDaily.length-1], cS238 = sma238D[sliceDaily.length-1];
+                if (cS200 && cS238 && lastDailyCandle.c < cS200 && lastDailyCandle.c < cS238) t = 1.8;
+                else if (cS200 && cS238 && (lastDailyCandle.c < cS200 || lastDailyCandle.c < cS238)) t = 1.3;
+                
+                document.getElementById('hudDcaAction').innerText = `APORTAR R$ ${(baseAporte * amp * t).toFixed(2)}`;
+                document.getElementById('hudDcaAction').style.color = "var(--green)";
+                document.getElementById('hudDcaStatus').innerText = `(V58) Queda: ${cChange.toFixed(2)}% | Mult. Atual: ${(amp*t).toFixed(2)}x`;
+            }
+
+            // 6. RENDERIZAR GRÁFICO (Linha Branca = Semanal | Pontos Verdes = Diário)
+            chartOmni.data.datasets[0].data = sliceWeekly.slice(-350).map(w => ({x: w.x, y: w.c}));
+            
+            // Injetar pontos de compra diários (Chart.js lida com precisão de ms nativamente)
+            const limitTime = sliceWeekly[Math.max(0, sliceWeekly.length-350)].x;
+            chartOmni.data.datasets[1].data = buyDots.filter(b => b.x >= limitTime);
+
+            // Darwin Fantasmas
+            chartOmni.data.datasets[2].data = []; chartOmni.data.datasets[3].data = []; chartOmni.data.datasets[4].data = [];
+            if(darwinState) {
+                let dsIdx = 2;
+                darwinState.ghosts.forEach((g, idx) => {
+                    let pts = [{x: sliceWeekly[darwinState.anchorIdx].x, y: sliceWeekly[darwinState.anchorIdx].c}, ...g.points];
+                    if (idx === darwinState.winnerIndex) chartOmni.data.datasets[4].data = pts;
+                    else { chartOmni.data.datasets[dsIdx].data = pts; dsIdx++; }
+                });
+            }
+            chartOmni.update('none');
+        }
+
+        // --- CONTROLES DE NAVEGAÇÃO ---
+        function stepTime(d) { timeShift = Math.max(0, timeShift + d); refreshAll(); }
+        function resetTime() { timeShift = 0; refreshAll(); }
+        function resetScale() {
+            if(!chartOmni) return;
+            chartOmni.options.scales.x.min = undefined; chartOmni.options.scales.x.max = undefined;
+            chartOmni.options.scales.y.min = undefined; chartOmni.options.scales.y.max = undefined;
+            chartOmni.update('none');
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('chartOmni').getContext('2d');
+            const gGreen = ctx.createLinearGradient(0,0,0,400);
+            gGreen.addColorStop(0, 'rgba(0,255,136,0.3)'); gGreen.addColorStop(1, 'rgba(0,255,136,0.0)');
+
+            chartOmni = new Chart(ctx, {
                 type: 'line',
-                data: { datasets: ds },
+                data: {
+                    datasets: [
+                        { label: 'Preço (1W)', data: [], borderColor: '#ffffff', borderWidth: 2, pointRadius: 0, tension: 0, z: 10 },
+                        { label: 'Aporte V58 (1D)', data: [], borderColor: 'transparent', backgroundColor: '#00ff88', pointRadius: 3, pointHoverRadius: 6, showLine: false, z: 15 },
+                        { label: 'Standby 1', data: [], borderColor: 'rgba(0, 212, 255, 0.4)', borderWidth: 1.5, borderDash: [4, 4], pointRadius: 0, z: 5 },
+                        { label: 'Standby 2', data: [], borderColor: 'rgba(120, 80, 255, 0.4)', borderWidth: 1.5, borderDash: [4, 4], pointRadius: 0, z: 5 },
+                        { label: 'ROTA PRINCIPAL', data: [], borderColor: '#00ff88', borderWidth: 3.5, backgroundColor: gGreen, fill: true, pointRadius: 0, z: 6 }
+                    ]
+                },
                 options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    animation: false,
-                    interaction: { mode: 'nearest', intersect: false, axis: 'x' },
+                    responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'nearest', intersect: false },
                     scales: { 
-                        x: { type: 'time', grid: { display: false }, ticks: { color: '#555' } }, 
-                        y: { position: 'right', grid: { color: '#111' }, ticks: { color: '#888' } } 
+                        x: { type: 'time', grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#647a8e' } },
+                        y: { position: 'right', grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#00d4ff' } }
                     },
                     plugins: { 
                         legend: { display: false }, 
                         tooltip: { 
-                            enabled: true, 
-                            backgroundColor: 'rgba(0,0,0,0.95)', 
-                            titleColor: '#00ff41', 
+                            enabled: true, mode: 'nearest', intersect: true,
+                            backgroundColor: 'rgba(4, 10, 18, 0.95)', 
+                            titleColor: '#00d4ff', 
+                            bodyColor: '#00ff88',
+                            borderColor: 'rgba(0, 255, 136, 0.3)',
+                            borderWidth: 1,
+                            displayColors: false,
+                            bodyFont: { size: 12, family: 'Share Tech Mono', weight: 'bold' }, 
+                            padding: 10,
                             callbacks: { 
-                                label: (ctx) => `${ctx.dataset.label}: R$ ${ctx.parsed.y.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`
+                                title: (tooltipItems) => {
+                                    const date = new Date(tooltipItems[0].parsed.x);
+                                    return "DATA: " + date.toLocaleDateString('pt-BR');
+                                },
+                                label: (ctx) => {
+                                    const pointVal = ctx.parsed.y;
+                                    const pointTimestamp = ctx.parsed.x;
+                                    
+                                    // Referência ancorada
+                                    const evalEndWIdx = timeShift > 0 ? (histWeekly.length - 1) - timeShift : (histWeekly.length - 1);
+                                    const refPrice = (histWeekly.length && histWeekly[evalEndWIdx]) ? histWeekly[evalEndWIdx].c : pointVal;
+                                    const refTimestamp = (histWeekly.length && histWeekly[evalEndWIdx]) ? histWeekly[evalEndWIdx].x : pointTimestamp;
+                                    
+                                    // Cálculo de variação e distância temporal
+                                    const pctDiff = ((pointVal - refPrice) / refPrice) * 100;
+                                    const formattedPct = (pctDiff >= 0 ? '+' : '') + pctDiff.toFixed(2) + '%';
+                                    
+                                    const diffMs = pointTimestamp - refTimestamp;
+                                    const absDaysTotal = Math.round(Math.abs(diffMs) / (1000 * 60 * 60 * 24));
+                                    const weeks = Math.floor(absDaysTotal / 7);
+                                    const days = absDaysTotal % 7;
+                                    
+                                    let timeStr = "";
+                                    if (diffMs === 0) timeStr = "DIST: ATUAL (0 sem)";
+                                    else {
+                                        const sign = diffMs > 0 ? "+" : "-";
+                                        let parts = [];
+                                        if (weeks > 0) parts.push(`${weeks} sem`);
+                                        if (days > 0 || weeks === 0) parts.push(`${days}d`);
+                                        timeStr = `DIST: ${sign}${parts.join(' ')}`;
+                                    }
+                                    
+                                    return [
+                                        `${ctx.dataset.label}`,
+                                        `R$ ${pointVal.toLocaleString('pt-BR', {maximumFractionDigits:0})}`,
+                                        `VAR: ${formattedPct}`,
+                                        timeStr
+                                    ];
+                                }
                             } 
                         } 
                     }
                 }
             });
 
+            // PAN / ZOOM
             let state = { drag: false, lx: 0, ly: 0 };
-            
-            const move = (ex, ey) => {
-                if(!state.drag) return;
-                const s = chartEngine.scales;
-                const dx = ((ex - state.lx) / s.x.width) * (s.x.max - s.x.min);
-                const dy = ((ey - state.ly) / s.y.height) * (s.y.max - s.y.min);
-                
-                chartEngine.options.scales.x.min = (chartEngine.options.scales.x.min || s.x.min) - dx;
-                chartEngine.options.scales.x.max = (chartEngine.options.scales.x.max || s.x.max) - dx;
-                chartEngine.options.scales.y.min = (chartEngine.options.scales.y.min || s.y.min) + dy;
-                chartEngine.options.scales.y.max = (chartEngine.options.scales.y.max || s.y.max) + dy;
-                
-                state.lx = ex; 
-                state.ly = ey;
-                chartEngine.update('none');
-            };
-
-            canvas.addEventListener('mousedown', e => { state.drag = true; state.lx = e.clientX; state.ly = e.clientY; });
+            const cvs = document.getElementById('chartOmni');
+            cvs.addEventListener('mousedown', e => { state.drag = true; state.lx = e.clientX; state.ly = e.clientY; });
             window.addEventListener('mouseup', () => state.drag = false);
-            canvas.addEventListener('mousemove', e => move(e.clientX, e.clientY));
-            
-            canvas.addEventListener('wheel', e => {
+            cvs.addEventListener('mousemove', e => {
+                if(!state.drag) return;
+                const s = chartOmni.scales, dx = ((e.clientX - state.lx)/s.x.width)*(s.x.max-s.x.min), dy = ((e.clientY - state.ly)/s.y.height)*(s.y.max-s.y.min);
+                chartOmni.options.scales.x.min = s.x.min - dx; chartOmni.options.scales.x.max = s.x.max - dx;
+                chartOmni.options.scales.y.min = s.y.min + dy; chartOmni.options.scales.y.max = s.y.max + dy;
+                state.lx = e.clientX; state.ly = e.clientY; chartOmni.update('none');
+            });
+            cvs.addEventListener('wheel', e => {
                 e.preventDefault();
-                const s = chartEngine.scales, f = e.deltaY > 0 ? 1.1 : 0.9;
-                const xr = (s.x.max - s.x.min) * f, yr = (s.y.max - s.y.min) * f;
-                const xm = (s.x.max + s.x.min)/2, ym = (s.y.max + s.y.min)/2;
-                
-                chartEngine.options.scales.x.min = xm - xr/2; 
-                chartEngine.options.scales.x.max = xm + xr/2;
-                chartEngine.options.scales.y.min = ym - yr/2; 
-                chartEngine.options.scales.y.max = ym + yr/2;
-                
-                chartEngine.update('none');
+                const s = chartOmni.scales, f = e.deltaY > 0 ? 1.1 : 0.9;
+                const xr = (s.x.max-s.x.min)*f, yr = (s.y.max-s.y.min)*f;
+                const xm = (s.x.max+s.x.min)/2, ym = (s.y.max+s.y.min)/2;
+                chartOmni.options.scales.x.min = xm - xr/2; chartOmni.options.scales.x.max = xm + xr/2;
+                chartOmni.options.scales.y.min = ym - yr/2; chartOmni.options.scales.y.max = ym + yr/2;
+                chartOmni.update('none');
             }, {passive: false});
         }
 
-        async function loadHistoricalData() {
-            try {
-                const res = await fetch('https://api.binance.com/api/v3/klines?symbol=BTCBRL&interval=1d&limit=1000');
-                const data = await res.json();
-                
-                rawKlinesData = data.map(d => ({
-                    time: d[0],
-                    open: parseFloat(d[1]),
-                    close: parseFloat(d[4])
-                }));
-
-                refreshEngine();
-                connectWebSocket();
-            } catch(e) {
-                console.error("Erro klines:", e);
-            }
-        }
-
-        function connectWebSocket() {
-            if(ws) ws.close();
-            ws = new WebSocket('wss://stream.binance.com:9443/ws/btcbrl@kline_1d');
-            
-            ws.onmessage = (e) => {
-                const k = JSON.parse(e.data).k;
-                const currentPrice = parseFloat(k.c);
-                const currentOpen = parseFloat(k.o);
-
-                if(rawKlinesData.length > 0) {
-                    const lastIdx = rawKlinesData.length - 1;
-                    rawKlinesData[lastIdx].close = currentPrice;
-                    rawKlinesData[lastIdx].open = currentOpen;
-                }
-
-                refreshEngine();
-            };
-        }
-
-        function refreshEngine() {
-            if(!rawKlinesData.length || !chartEngine) return;
-
-            const baseAporteVal = parseFloat(document.getElementById('baseAporteInput').value) || 100.0;
-            const startDateVal = document.getElementById('startDate').value;
-            const startTimeStamp = new Date(startDateVal + 'T00:00:00').getTime();
-
-            let priceSeries = [];
-            let buySeries = [];
-            let pricesArr = [];
-
-            let totalSpent = 0;
-            let totalBtc = 0;
-            let buyTableRows = [];
-
-            rawKlinesData.forEach(d => pricesArr.push(d.close));
-            const sma200 = calculateSMA(pricesArr, 200);
-            const sma34w = calculateSMA(pricesArr, 238);
-
-            rawKlinesData.forEach((d, i) => {
-                priceSeries.push({ x: d.time, y: d.close });
-
-                const isNeg = d.close < d.open;
-                const changePct = ((d.close - d.open) / d.open) * 100;
-
-                if (d.time >= startTimeStamp && isNeg) {
-                    let ampMult = (changePct <= -3.0) ? 2.0 : (changePct <= -1.5 ? 1.4 : 1.0);
-                    
-                    let trendMult = 1.0;
-                    const s200 = sma200[i];
-                    const s34w = sma34w[i];
-                    
-                    if (s200 !== null && s34w !== null) {
-                        if (d.close < s200 && d.close < s34w) trendMult = 1.8;
-                        else if (d.close < s200 || d.close < s34w) trendMult = 1.3;
-                    }
-
-                    const mult = ampMult * trendMult;
-                    const aporte = baseAporteVal * mult;
-                    
-                    totalSpent += aporte;
-                    totalBtc += aporte / d.close;
-
-                    buySeries.push({ x: d.time, y: d.close });
-
-                    const dateFormatted = new Date(d.time).toLocaleDateString('pt-BR');
-                    buyTableRows.unshift(`
-                        <tr>
-                            <td>${dateFormatted}</td>
-                            <td>R$ ${d.close.toLocaleString('pt-BR', {minimumFractionDigits: 0})}</td>
-                            <td style="color:#ff3333;">${changePct.toFixed(2)}%</td>
-                            <td style="color:#00ffff;">${mult.toFixed(2)}x</td>
-                            <td style="color:#00ff41; font-weight:bold;">R$ ${aporte.toLocaleString('pt-BR', {minimumFractionDigits: 2})}</td>
-                        </tr>
-                    `);
-                }
-            });
-
-            document.getElementById('tableBody').innerHTML = buyTableRows.length > 0 ? buyTableRows.join('') : '<tr><td colspan="5" style="text-align:center; color:#555;">Nenhum aporte no período selecionado.</td></tr>';
-            document.getElementById('buyCount').innerText = `${buySeries.length} APORTES`;
-
-            let sma200Series = [];
-            let sma34wSeries = [];
-
-            for(let i=0; i<rawKlinesData.length; i++) {
-                if(sma200[i] !== null) sma200Series.push({ x: rawKlinesData[i].time, y: sma200[i] });
-                if(sma34w[i] !== null) sma34wSeries.push({ x: rawKlinesData[i].time, y: sma34w[i] });
-            }
-
-            const lastK = rawKlinesData[rawKlinesData.length - 1];
-            const currentPrice = lastK.close;
-            const currentOpen = lastK.open;
-            const changePct = ((currentPrice - currentOpen) / currentOpen) * 100;
-            const isNegative = currentPrice < currentOpen;
-
-            const currSMA200 = sma200[sma200.length - 1] || 0;
-            const currSMA34W = sma34w[sma34w.length - 1] || 0;
-
-            let ampMult = 0.0;
-            let trendMult = 0.0;
-
-            if (isNegative) {
-                if (changePct > -1.5) ampMult = 1.0;
-                else if (changePct > -3.0) ampMult = 1.4;
-                else ampMult = 2.0;
-
-                if (currentPrice < currSMA200 && currentPrice < currSMA34W) trendMult = 1.8;
-                else if (currentPrice < currSMA200 || currentPrice < currSMA34W) trendMult = 1.3;
-                else trendMult = 1.0;
-            }
-
-            const totalMult = ampMult * trendMult;
-            const aporteFinal = baseAporteVal * totalMult;
-
-            const portfolioValue = totalBtc * currentPrice;
-            const profitBrl = Math.max(0, portfolioValue - totalSpent);
-            const profitBtc = currentPrice > 0 ? (profitBrl / currentPrice) : 0;
-            const roiPct = totalSpent > 0 ? ((portfolioValue - totalSpent) / totalSpent) * 100 : 0;
-            const ltv50Brl = portfolioValue * 0.50;
-
-            document.getElementById('mInvested').innerText = `R$ ${totalSpent.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-            document.getElementById('mBtc').innerText = `${totalBtc.toFixed(6)} BTC`;
-            document.getElementById('mPortfolio').innerText = `R$ ${portfolioValue.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-            
-            const roiEl = document.getElementById('mRoiPct');
-            roiEl.innerText = `${roiPct >= 0 ? '+' : ''}${roiPct.toFixed(2)}%`;
-            roiEl.style.color = roiPct >= 0 ? '#00ff41' : '#ff3333';
-
-            const profitBrlEl = document.getElementById('mProfitBrl');
-            profitBrlEl.innerText = `R$ ${profitBrl.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-            profitBrlEl.style.color = profitBrl > 0 ? '#00ff41' : '#ffffff';
-
-            const profitBtcEl = document.getElementById('mProfitBtc');
-            profitBtcEl.innerText = `${profitBtc.toFixed(6)} BTC`;
-
-            document.getElementById('mLtv50').innerText = `R$ ${ltv50Brl.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-
-            document.getElementById('mainPrice').innerText = `R$ ${currentPrice.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
-            document.getElementById('hudPrice').innerText = `PREÇO: R$ ${currentPrice.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
-            
-            const candleEl = document.getElementById('hudCandle');
-            candleEl.innerText = `CANDLE: ${isNegative ? '🔴 VERMELHO' : '🟢 VERDE'} (${changePct >= 0 ? '+' : ''}${changePct.toFixed(2)}%)`;
-            candleEl.style.color = isNegative ? '#ff3333' : '#00ff41';
-
-            document.getElementById('hudMult').innerText = `MULTIPLICADOR: ${totalMult.toFixed(2)}x`;
-
-            const actionEl = document.getElementById('hudAction');
-            if(!isNegative) {
-                actionEl.innerText = `RECOMENDAÇÃO: AGUARDAR (R$ 0,00)`;
-                actionEl.style.color = '#ffffff';
-            } else {
-                actionEl.innerText = `RECOMENDAÇÃO: APORTAR R$ ${aporteFinal.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
-                actionEl.style.color = '#00ff41';
-            }
-
-            chartEngine.data.datasets[0].data = buySeries;
-            chartEngine.data.datasets[1].data = priceSeries;
-            chartEngine.data.datasets[2].data = sma200Series;
-            chartEngine.data.datasets[3].data = sma34wSeries;
-
-            chartEngine.update('none');
-        }
-
-        window.onload = () => {
-            loadSavedSettings();
-            initChart();
-            loadHistoricalData();
-        };
+        window.onload = () => { initChart(); fetchBinanceData(); };
     </script>
 </body>
 </html>
