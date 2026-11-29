@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SKYNET V-OMNI - DUAL ENGINE (2010-2026 BLINDADO)</title>
+    <title>SKYNET V-OMNI - DUAL ENGINE (V-DARWIN EXATO + BASE 2010-2026)</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
     <style>
@@ -38,7 +38,8 @@
         .controls { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
         .input-box { display: flex; align-items: center; gap: 4px; background: rgba(0,0,0,0.5); padding: 4px 7px; border: 1px solid rgba(0,212,255,0.3); border-radius: 3px; }
         .input-box label { font-size: 0.62rem; color: var(--cyan); font-weight: bold; }
-        .input-box input { background: transparent; border: none; color: var(--green); font-family: var(--font-mono); font-weight: bold; font-size: 0.78rem; outline: none; text-align: center; }
+        .input-box input, .input-box select { background: transparent; border: none; color: var(--green); font-family: var(--font-mono); font-weight: bold; font-size: 0.76rem; outline: none; text-align: center; }
+        .input-box select option { background: #060b13; color: #00ff88; }
 
         .btn { 
             background: rgba(12, 22, 34, 0.8); border: 1px solid rgba(0, 212, 255, 0.3); color: var(--cyan);
@@ -46,7 +47,7 @@
         }
         .btn:hover { background: rgba(0, 212, 255, 0.15); border-color: var(--cyan); color: #fff; box-shadow: 0 0 10px rgba(0, 212, 255, 0.4); }
 
-        .live-price { font-family: var(--font-title); font-size: 1rem; font-weight: 900; color: var(--green); text-shadow: 0 0 12px rgba(0,255,136,0.6); }
+        .live-price { font-family: var(--font-title); font-size: 0.95rem; font-weight: 900; color: var(--green); text-shadow: 0 0 12px rgba(0,255,136,0.6); }
 
         .metrics-bar {
             display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px;
@@ -91,7 +92,7 @@
     <div class="toolbar">
         <div>
             <div class="logo-title">SKYNET V-OMNI</div>
-            <div class="logo-sub" id="historyBadge">SINCRONIZANDO BASE HISTÓRICA MULTI-FONTE...</div>
+            <div class="logo-sub" id="historyBadge">SINCRONIZANDO BASE 2010-2026 + V-DARWIN EXATO...</div>
         </div>
         
         <div class="controls">
@@ -101,15 +102,14 @@
             </div>
             <div class="input-box">
                 <label>INÍCIO:</label>
-                <input type="date" id="startDate" value="2015-01-01" min="2010-07-18" onchange="refreshAll()">
+                <input type="date" id="startDate" value="2020-01-01" min="2010-07-18" onchange="refreshAll()">
             </div>
             <div class="input-box">
-                <label>FANTASMAS:</label>
-                <input type="number" id="numGhosts" value="3" min="1" max="5" style="width:35px" onchange="refreshAll()">
-            </div>
-            <div class="input-box">
-                <label>HORIZ.(SEM):</label>
-                <input type="number" id="ghostHorizon" value="52" min="20" max="104" style="width:42px" onchange="refreshAll()">
+                <label>BUSCA:</label>
+                <select id="searchPoolMode" onchange="refreshAll()">
+                    <option value="classic" selected>CLÁSSICA (EXATA)</option>
+                    <option value="global">GLOBAL (2010+)</option>
+                </select>
             </div>
             <div class="input-box">
                 <label>LIMIAR(%):</label>
@@ -140,15 +140,16 @@
             <button class="btn btn-scale" onclick="resetScale()">CENTRAR GRÁFICO</button>
             
             <div class="super-hud">
-                <div class="hud-title" id="hudDarwinTitle">V-DARWIN (COMPETIÇÃO ESTRUTURAL 1W)</div>
-                <div class="hud-val-main" id="hudPrice">PREÇO ATUAL: R$ ---</div>
+                <div class="hud-title" id="hudDarwinTitle">VISÃO ESTRUTURAL SEMANAL (COMPETIÇÃO ATIVA)</div>
+                <div class="hud-val-main" id="hudPrice">PREÇO: R$ ---</div>
                 <div class="hud-val-target" id="hudTarget">ALVO (VENCEDOR): R$ ---</div>
                 <div style="font-size:0.75rem; color:#aaa; margin-top:2px;" id="hudDist">DISTÂNCIA ALVO: ---</div>
                 
                 <div class="hud-grid">
                     <div class="hud-box"><div style="font-size:0.55rem;color:#888;">ROTA DOMINANTE</div><div class="hud-box-val" id="hudGhost">---</div></div>
-                    <div class="hud-box"><div style="font-size:0.55rem;color:#888;">COESÃO / ATIVOS</div><div class="hud-box-val" style="color:var(--green)" id="hudCohesion">---</div></div>
+                    <div class="hud-box"><div style="font-size:0.55rem;color:#888;">COESÃO DA ROTA</div><div class="hud-box-val" style="color:var(--green)" id="hudCohesion">---</div></div>
                 </div>
+                <div id="anchorDate" style="font-size:0.62rem; color:#5a6e7f; text-align:center; margin-top:8px;">SISTEMA ANCORADO DESDE: ---</div>
 
                 <div class="dca-action">
                     <div style="font-size:0.65rem; color:#aaa; font-weight:bold;">SKYNET V58 (OPERAÇÃO DIÁRIA 1D)</div>
@@ -164,7 +165,7 @@
             <div class="table-wrapper">
                 <table>
                     <thead><tr><th>Data</th><th>Preço</th><th>Queda(1D)</th><th>Mult.</th><th>Aporte</th></tr></thead>
-                    <tbody id="tableBody"><tr><td colspan="5" style="text-align:center;color:#555;">Baixando cotações históricas...</td></tr></tbody>
+                    <tbody id="tableBody"><tr><td colspan="5" style="text-align:center;color:#555;">Sincronizando cotações históricas...</td></tr></tbody>
                 </table>
             </div>
         </div>
@@ -172,9 +173,13 @@
 
     <script>
         let chartOmni = null;
-        let histWeekly = [];
-        let histDaily = [];
+        let histWeekly = [];      // Base completa 2010 -> Hoje (para gráfico e recuo profundo)
+        let histDaily = [];       // Base completa 2010 -> Hoje (para V58 diário)
+        let nativeStartWIdx = 0;  // Índice onde começa o BTCBRL nativo da Binance (Jul/2020)
         let timeShift = 0;
+        let ws = null;
+        let wsThrottle = false;
+
         let sma200D = [];
         let sma238D = [];
 
@@ -191,9 +196,9 @@
             return sma;
         }
 
-        // 1. BINANCE COM ENDPOINT PÚBLICO OFICIAL (data-api.binance.vision + fallback api.binance.com)
-        async function fetchBinanceFull(symbol, interval, startIso = '2017-01-01T00:00:00Z') {
-            const bases = ['https://data-api.binance.vision', 'https://api.binance.com'];
+        // 1. BINANCE NATIVO (1W e 1D)
+        async function fetchBinanceFull(symbol, interval, startIso = '2020-01-01T00:00:00Z') {
+            const bases = ['https://api.binance.com', 'https://data-api.binance.vision'];
             for (const base of bases) {
                 try {
                     let allCandles = [];
@@ -223,41 +228,47 @@
                     }
                     if (allCandles.length > 0) return allCandles;
                 } catch (err) {
-                    console.warn(`Falha ${base} (${symbol}):`, err.message);
+                    console.warn(`Falha ${base} (${symbol} ${interval}):`, err.message);
                 }
             }
             return [];
         }
 
-        // 2. BTC/USD DESDE 2010 (CRYPTOCOMPARE COM FALLBACK PARA BINANCE BTCUSDT 2017+)
-        async function fetchBtcUsdHistory() {
+        // 2. HISTÓRICO BTC/USD DESDE 2010 (BLOCKCHAIN.INFO CORS + BINANCE BTCUSDT 2017+)
+        async function fetchBtcUsd2010To2020() {
+            const dayMap = new Map();
+
+            // Etapa A: Blockchain.info (2010-07-18 -> 2017-08-16, CORS nativo liberado)
             try {
-                const res = await fetch('https://min-api.cryptocompare.com/data/v2/histoday?fsym=BTC&tsym=USD&allData=true');
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const json = await res.json();
-                if (json && json.Data && Array.isArray(json.Data.Data) && json.Data.Data.length > 100) {
-                    return {
-                        source: '2010+',
-                        candles: json.Data.Data
-                            .filter(d => d.close > 0)
-                            .map(d => ({
-                                x: d.time * 1000,
-                                o: d.open > 0 ? d.open : d.close,
-                                h: d.high > 0 ? d.high : d.close,
-                                l: d.low > 0 ? d.low : d.close,
-                                c: d.close
-                            }))
-                    };
+                const res = await fetch('https://api.blockchain.info/charts/market-price?timespan=all&format=json&cors=true');
+                if (res.ok) {
+                    const json = await res.json();
+                    if (json && Array.isArray(json.values)) {
+                        for (const pt of json.values) {
+                            if (pt.y > 0 && pt.x >= 1279411200) { // >= 2010-07-18
+                                const dt = new Date(pt.x * 1000);
+                                const dayTs = Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
+                                dayMap.set(dayTs, { x: dayTs, o: pt.y, h: pt.y, l: pt.y, c: pt.y });
+                            }
+                        }
+                    }
                 }
             } catch (e) {
-                console.warn('CryptoCompare indisponível, usando fallback BTCUSDT 2017+:', e.message);
+                console.warn('Blockchain.info indisponível:', e.message);
             }
 
-            const usdtCandles = await fetchBinanceFull('BTCUSDT', '1d', '2017-08-01T00:00:00Z');
-            return { source: '2017+', candles: usdtCandles };
+            // Etapa B: Binance BTCUSDT (2017-08-17 -> 2020-08-01) com OHLC real
+            const usdtCandles = await fetchBinanceFull('BTCUSDT', '1d', '2017-08-17T00:00:00Z');
+            for (const c of usdtCandles) {
+                const dt = new Date(c.x);
+                const dayTs = Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
+                dayMap.set(dayTs, { x: dayTs, o: c.o, h: c.h, l: c.l, c: c.c });
+            }
+
+            return Array.from(dayMap.values()).sort((a, b) => a.x - b.x);
         }
 
-        // 3. CÂMBIO HISTÓRICO USD/BRL (FRANKFURTER CORS-OPEN + TABELA FALLBACK EMBUTIDA)
+        // 3. CÂMBIO HISTÓRICO USD/BRL
         function getFallbackUsdBrl(isoDate) {
             const anchors = [
                 ['2010-07-01', 1.78], ['2011-01-01', 1.67], ['2011-07-01', 1.56],
@@ -292,22 +303,19 @@
                     }
                 }
             } catch (e) {
-                console.warn('Frankfurter indisponível, usando tabela cambial interna:', e.message);
+                console.warn('Usando tabela cambial interna:', e.message);
             }
             return rateMap;
         }
 
-        // 4. AGREGAÇÃO DE CANDLES DIÁRIOS EM SEMANAIS (SEGUNDA 00:00 UTC)
         function buildWeeklyFromDaily(dailyArr) {
             const weekMap = new Map();
             const dayMs = 24 * 60 * 60 * 1000;
-
             for (const d of dailyArr) {
                 const dt = new Date(d.x);
                 const utcDay = dt.getUTCDay();
                 const diffToMonday = (utcDay === 0 ? -6 : 1 - utcDay);
                 const mondayTs = Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate()) + (diffToMonday * dayMs);
-
                 if (!weekMap.has(mondayTs)) {
                     weekMap.set(mondayTs, { x: mondayTs, o: d.o, h: d.h, l: d.l, c: d.c });
                 } else {
@@ -320,19 +328,16 @@
             return Array.from(weekMap.values()).sort((a, b) => a.x - b.x);
         }
 
-        // SINCRONIZAÇÃO PRINCIPAL RESILIENTE
         async function fetchAllHistoricalData() {
-            const [nativeDaily, usdResult, fxMap] = await Promise.all([
+            const [nativeWeekly, nativeDaily, btcUsdDaily, fxMap] = await Promise.all([
+                fetchBinanceFull('BTCBRL', '1w', '2020-01-01T00:00:00Z'),
                 fetchBinanceFull('BTCBRL', '1d', '2020-01-01T00:00:00Z'),
-                fetchBtcUsdHistory(),
+                fetchBtcUsd2010To2020(),
                 fetchUsdBrlRates()
             ]);
 
-            const btcUsdDaily = usdResult.candles || [];
-
-            if (!nativeDaily.length && !btcUsdDaily.length) {
+            if (!nativeWeekly.length && !btcUsdDaily.length) {
                 document.getElementById('mainPrice').innerText = "SEM CONEXÃO";
-                document.getElementById('historyBadge').innerText = "FALHA DE REDE NAS APIS PÚBLICAS";
                 return;
             }
 
@@ -341,12 +346,11 @@
                 : '9999-12-31';
 
             let lastKnownRate = 1.77;
-            const unifiedDaily = [];
+            const preNativeDaily = [];
 
             for (const d of btcUsdDaily) {
                 const dt = new Date(d.x);
                 const isoDate = dt.toISOString().split('T')[0];
-
                 if (fxMap.size > 0) {
                     if (fxMap.has(isoDate)) lastKnownRate = fxMap.get(isoDate);
                 } else {
@@ -354,8 +358,8 @@
                 }
 
                 if (isoDate < firstNativeDayIso) {
-                    unifiedDaily.push({
-                        x: Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate()),
+                    preNativeDaily.push({
+                        x: d.x,
                         o: d.o * lastKnownRate,
                         h: d.h * lastKnownRate,
                         l: d.l * lastKnownRate,
@@ -364,121 +368,182 @@
                 }
             }
 
-            for (const nd of nativeDaily) {
-                unifiedDaily.push(nd);
-            }
+            // 1. Série Diária Unificada (2010 -> Hoje)
+            histDaily = [...preNativeDaily, ...nativeDaily];
 
-            histDaily = unifiedDaily;
-            histWeekly = buildWeeklyFromDaily(histDaily);
+            // 2. Série Semanal Unificada: candles nativos 1W da Binance 100% preservados
+            const firstNativeWeekTs = nativeWeekly.length ? nativeWeekly[0].x : Infinity;
+            const preNativeWeekly = buildWeeklyFromDaily(preNativeDaily).filter(w => w.x < firstNativeWeekTs);
+            nativeStartWIdx = preNativeWeekly.length;
+            histWeekly = [...preNativeWeekly, ...nativeWeekly];
 
             sma200D = calculateSMA(histDaily, 200);
             sma238D = calculateSMA(histDaily, 238);
 
             const firstDateStr = histDaily.length ? new Date(histDaily[0].x).toLocaleDateString('pt-BR', {timeZone: 'UTC'}) : '---';
-            const fxLabel = fxMap.size > 0 ? 'FX REAL' : 'FX ÂNCORA';
             document.getElementById('historyBadge').innerText =
-                `BASE ${usdResult.source} (${fxLabel}): ${histDaily.length} DIAS | ${histWeekly.length} SEM (DESDE ${firstDateStr})`;
+                `BASE ESTENDIDA: ${histDaily.length} DIAS (DESDE ${firstDateStr}) | V-DARWIN EXATO ATIVO`;
 
             if (histDaily.length) {
                 const minIso = new Date(histDaily[0].x).toISOString().split('T')[0];
                 document.getElementById('startDate').min = minIso;
-                if (document.getElementById('startDate').value < minIso) {
-                    document.getElementById('startDate').value = minIso;
-                }
             }
 
+            connectStream();
             refreshAll();
             if (chartOmni) chartOmni.resize();
         }
 
-        // V-DARWIN CORE
+        // WEBSOCKET AO VIVO (IDÊNTICO AO ORIGINAL)
+        function connectStream() {
+            if (ws) ws.close();
+            ws = new WebSocket('wss://stream.binance.com:9443/ws/btcbrl@kline_1m');
+            ws.onmessage = (e) => {
+                const k = JSON.parse(e.data).k;
+                const p = parseFloat(k.c);
+                if (histWeekly.length) histWeekly[histWeekly.length - 1].c = p;
+                if (histDaily.length) histDaily[histDaily.length - 1].c = p;
+
+                if (timeShift === 0) {
+                    document.getElementById('mainPrice').innerText = `R$ ${p.toLocaleString('pt-BR')}`;
+                    if (!wsThrottle) {
+                        wsThrottle = true;
+                        setTimeout(() => {
+                            wsThrottle = false;
+                            if (timeShift === 0) refreshAll();
+                        }, 400);
+                    }
+                }
+            };
+        }
+
+        // --- MOTOR V-DARWIN (MATEMÁTICA BIT A BIT IDÊNTICA AO MODELO ORIGINAL) ---
         function calcRobustError(curData, candData) { 
-            let s = 0; const curBase = curData[0].c; const candBase = candData[0].c;
-            for(let i=0; i<curData.length; i++) s += Math.abs(((curData[i].c - curBase)/curBase) - ((candData[i].c - candBase)/candBase));
+            let s = 0; 
+            const curBase = curData[0].c;
+            const candBase = candData[0].c;
+            for (let i = 0; i < curData.length; i++) {
+                let curNorm = (curData[i].c - curBase) / curBase;
+                let candNorm = (candData[i].c - candBase) / candBase;
+                s += Math.abs(curNorm - candNorm);
+            }
             return s; 
         }
 
-        function findGhosts(hist, targetIdx, pLen = 52, fLen = 52, maxGhosts = 3) {
-            if (targetIdx < pLen || hist.length < 2) return null;
+        function findGhostsForIndex(hist, targetIdx, minSearchIdx, pLen = 40, fLen = 40) {
             const step = hist[1].x - hist[0].x;
             const curSlice = hist.slice(targetIdx - pLen, targetIdx);
             const anchorPrice = hist[targetIdx].c;
-            let allMatches = [];
-            const maxSearch = targetIdx - pLen - fLen - 1;
 
-            if (maxSearch <= 0) return null;
-            for(let i=0; i<maxSearch; i++) {
+            let allMatches = [];
+            const maxSearchIndex = targetIdx - pLen - fLen - 1;
+
+            if (maxSearchIndex <= minSearchIdx) return null;
+
+            for (let i = minSearchIdx; i < maxSearchIndex; i++) {
                 const sample = hist.slice(i, i + pLen);
-                if(sample.length < pLen) continue;
-                allMatches.push({ idx: i, error: calcRobustError(curSlice, sample) });
+                if (sample.length < pLen) continue;
+                let error = calcRobustError(curSlice, sample);
+                allMatches.push({ idx: i, error: error });
             }
 
+            if (allMatches.length === 0) return null;
             allMatches.sort((a, b) => a.error - b.error);
+
             let topK = [];
-            const minGap = Math.max(16, Math.floor(pLen * 0.5));
             for (let m of allMatches) {
-                if (!topK.some(t => Math.abs(t.idx - m.idx) < minGap)) {
+                let isOverlap = topK.some(t => Math.abs(t.idx - m.idx) < (pLen * 0.75));
+                if (!isOverlap) {
                     topK.push(m);
-                    if (topK.length === maxGhosts) break;
+                    if (topK.length === 3) break; 
                 }
             }
 
-            if (!topK.length) return null;
+            if (topK.length === 0) return null;
+
             let ghosts = [];
-            topK.forEach((m, i) => {
-                const fut = hist.slice(m.idx + pLen, m.idx + pLen + fLen);
-                if (!fut.length) return;
-                const bR = hist[m.idx + pLen - 1].c;
-                const originYear = new Date(hist[m.idx + pLen - 1].x).getUTCFullYear();
-                ghosts.push({ 
-                    id: `F${i+1} (${originYear})`, 
-                    points: fut.map((d, k) => ({ x: hist[targetIdx].x + ((k+1) * step), y: anchorPrice * (1 + (d.c - bR)/bR) }))
+            topK.forEach((match, index) => {
+                const fut = hist.slice(match.idx + pLen, match.idx + pLen + fLen);
+                if (fut.length === 0) return;
+                const bR = hist[match.idx + pLen - 1].c;
+                
+                let points = fut.map((d, k) => {
+                    let percentChange = (d.c - bR) / bR;
+                    return { x: hist[targetIdx].x + ((k + 1) * step), y: anchorPrice * (1 + percentChange) };
                 });
+                ghosts.push({ id: `FANTASMA ${index + 1}`, points: points });
             });
-            return ghosts.length ? { anchorIdx: targetIdx, ghosts: ghosts } : null;
+
+            if (ghosts.length === 0) return null;
+            return { anchorIdx: targetIdx, anchorTime: hist[targetIdx].x, ghosts: ghosts };
         }
 
-        function getDarwinState(histSlice) {
+        function evaluateDarwinEngine(histFull, evalEndIdx) {
             const minFit = parseFloat(document.getElementById('minFitLimit').value) || 66;
-            const horizon = Math.max(20, Math.min(104, parseInt(document.getElementById('ghostHorizon').value) || 52));
-            const maxGhosts = Math.max(1, Math.min(5, parseInt(document.getElementById('numGhosts').value) || 3));
-            const pLen = horizon, fLen = horizon;
-
+            const poolMode = document.getElementById('searchPoolMode').value;
             let ensemble = null;
-            const endIdx = histSlice.length - 1;
-            const startIdx = pLen + 5;
-            if (endIdx < startIdx) return null;
 
-            for (let i = startIdx; i <= endIdx; i++) {
-                let reset = false;
+            const pLen = 40, fLen = 40;
+            // Se CLÁSSICA e há dados nativos suficientes (>= Feb/2022), usa exatamente o domínio nativo BTCBRL (offset 0 = nativeStartWIdx)
+            const hasNativeWindow = (evalEndIdx - nativeStartWIdx) >= (pLen + fLen + 2);
+            const baseFloor = (poolMode === 'classic' && hasNativeWindow) ? nativeStartWIdx : 0;
+            const startIndex = Math.max(baseFloor + pLen + 10, evalEndIdx - 300);
+
+            for (let i = startIndex; i <= evalEndIdx; i++) {
+                let resetNeeded = false;
+                
                 if (ensemble) {
                     let elapsed = i - ensemble.anchorIdx;
-                    if (elapsed >= fLen) reset = true;
-                    else {
-                        const act = histWeekly.slice(ensemble.anchorIdx, i + 1);
-                        let bestC = -1, winIdx = -1;
-                        ensemble.ghosts.forEach((g, idx) => {
-                            let mape = 0, count = 0;
-                            act.forEach((a, k) => { if(g.points[k]) { mape += Math.abs(a.c - g.points[k].y)/a.c; count++; }});
-                            let c = Math.max(0, 100 - ((count>0 ? mape/count : 1) * 150));
-                            g.currentCohesion = c;
-                            if (c > bestC) { bestC = c; winIdx = idx; }
-                        });
-                        if (winIdx !== -1) { ensemble.winnerIndex = winIdx; ensemble.winnerCohesion = bestC; }
-                        if (bestC < minFit) reset = true;
+                    if (elapsed >= fLen) {
+                        resetNeeded = true;
+                    } else {
+                        const actualSlice = histFull.slice(ensemble.anchorIdx, i + 1);
+                        let bestCohesion = -1;
+                        let winnerIdx = -1;
+
+                        for (let g = 0; g < ensemble.ghosts.length; g++) {
+                            const ghostPoints = ensemble.ghosts[g].points;
+                            let mapeSum = 0;
+                            let countValid = 0;
+                            for (let k = 0; k < actualSlice.length; k++) {
+                                if (ghostPoints[k] && ghostPoints[k].y) {
+                                    mapeSum += Math.abs(actualSlice[k].c - ghostPoints[k].y) / actualSlice[k].c;
+                                    countValid++;
+                                }
+                            }
+                            let meanErr = countValid > 0 ? (mapeSum / countValid) : 1.0;
+                            let cohesion = Math.max(0, 100 - (meanErr * 150));
+                            ensemble.ghosts[g].currentCohesion = cohesion;
+
+                            if (cohesion > bestCohesion) {
+                                bestCohesion = cohesion;
+                                winnerIdx = g;
+                            }
+                        }
+
+                        if (winnerIdx !== -1) {
+                            ensemble.winnerIndex = winnerIdx;
+                            ensemble.winnerCohesion = bestCohesion;
+                        }
+                        if (bestCohesion < minFit) resetNeeded = true;
                     }
                 }
-                if (!ensemble || reset) {
-                    ensemble = findGhosts(histWeekly, i, pLen, fLen, maxGhosts);
-                    if(ensemble) { ensemble.winnerIndex = 0; ensemble.winnerCohesion = 100; }
+
+                if (!ensemble || resetNeeded) {
+                    ensemble = findGhostsForIndex(histFull, i, baseFloor, pLen, fLen);
+                    if (ensemble) {
+                        ensemble.winnerIndex = 0;
+                        ensemble.winnerCohesion = 100;
+                        ensemble.ghosts.forEach(g => g.currentCohesion = 100);
+                    }
                 }
             }
             return ensemble;
         }
 
-        // CÉREBRO CENTRAL
+        // --- CÉREBRO CENTRAL ---
         function refreshAll() {
-            if(!histWeekly.length || !histDaily.length || !chartOmni) return;
+            if (!histWeekly.length || !histDaily.length || !chartOmni) return;
 
             const evalEndWIdx = timeShift > 0 ? Math.max(0, (histWeekly.length - 1) - timeShift) : (histWeekly.length - 1);
             const currentWeeklyCandle = histWeekly[evalEndWIdx];
@@ -489,16 +554,18 @@
             if (!sliceDaily.length) return;
 
             const currPriceW = currentWeeklyCandle.c;
-            const currDateStr = new Date(currentWeeklyCandle.x).toLocaleDateString('pt-BR', {timeZone: 'UTC'});
-            document.getElementById('mainPrice').innerText = timeShift > 0
-                ? `[${currDateStr}] R$ ${currPriceW.toLocaleString('pt-BR', {maximumFractionDigits:0})}`
-                : `R$ ${currPriceW.toLocaleString('pt-BR', {maximumFractionDigits:0})}`;
-            document.getElementById('mainPrice').style.color = timeShift > 0 ? "var(--yellow)" : "var(--green)";
+            if (timeShift > 0) {
+                document.getElementById('mainPrice').innerText = `RECUO: -${timeShift} SEM`;
+                document.getElementById('mainPrice').style.color = "var(--yellow)";
+            } else {
+                document.getElementById('mainPrice').innerText = `R$ ${currPriceW.toLocaleString('pt-BR')}`;
+                document.getElementById('mainPrice').style.color = "var(--green)";
+            }
 
-            const darwinState = getDarwinState(sliceWeekly);
-            const horizon = Math.max(20, Math.min(104, parseInt(document.getElementById('ghostHorizon').value) || 52));
-            document.getElementById('hudDarwinTitle').innerText = `V-DARWIN (${horizon} SEM / ${horizon * 7} DIAS)`;
+            // 1. DARWIN ENGINE (Exato)
+            const darwinState = evaluateDarwinEngine(histWeekly, evalEndWIdx);
 
+            // 2. V58 DCA ENGINE (Diário Estendido)
             const baseAporte = parseFloat(document.getElementById('baseAporte').value) || 100;
             const startTimeStamp = new Date(document.getElementById('startDate').value + 'T00:00:00Z').getTime();
 
@@ -531,6 +598,7 @@
                 }
             });
 
+            // 3. MÉTRICAS
             const lastDailyCandle = sliceDaily[sliceDaily.length - 1];
             const portValue = totalBtc * lastDailyCandle.c;
             const profitBrl = portValue - totalSpent;
@@ -551,74 +619,78 @@
                 : '<tr><td colspan="5" style="text-align:center;">Nenhum aporte no período.</td></tr>';
             document.getElementById('buyCount').innerText = `${buyDots.length} APORTES`;
 
-            document.getElementById('hudPrice').innerText = `PREÇO ATUAL: R$ ${currPriceW.toLocaleString('pt-BR', {maximumFractionDigits:0})}`;
+            // 4. HUD
+            document.getElementById('hudPrice').innerText = `PREÇO: R$ ${currPriceW.toLocaleString('pt-BR', {maximumFractionDigits:0})}`;
             
-            if(darwinState) {
+            if (darwinState) {
                 const wG = darwinState.ghosts[darwinState.winnerIndex];
-                const target = wG && wG.points.length ? wG.points[wG.points.length-1].y : currPriceW;
-                const dist = ((target - currPriceW)/currPriceW*100).toFixed(2);
+                const target = wG && wG.points.length ? wG.points[wG.points.length - 1].y : currPriceW;
+                const dist = ((target - currPriceW) / currPriceW * 100).toFixed(2);
                 document.getElementById('hudTarget').innerText = `ALVO (VENCEDOR): R$ ${target.toLocaleString('pt-BR', {maximumFractionDigits:0})}`;
                 document.getElementById('hudDist').innerText = `DISTÂNCIA ALVO: ${dist>0?'+':''}${dist}%`;
-                document.getElementById('hudGhost').innerText = wG.id;
-                document.getElementById('hudCohesion').innerText = `${darwinState.winnerCohesion.toFixed(1)}% (${darwinState.ghosts.length}F)`;
-            } else {
-                document.getElementById('hudTarget').innerText = `ALVO (VENCEDOR): R$ ---`;
-                document.getElementById('hudDist').innerText = `DISTÂNCIA ALVO: ---`;
-                document.getElementById('hudGhost').innerText = `SEM HIST. SUFICIENTE`;
-                document.getElementById('hudCohesion').innerText = `0F`;
+                document.getElementById('hudGhost').innerText = wG ? wG.id : '---';
+                document.getElementById('hudCohesion').innerText = `${darwinState.winnerCohesion.toFixed(1)}%`;
+                document.getElementById('anchorDate').innerText = `SISTEMA ANCORADO DESDE: ${new Date(darwinState.anchorTime).toLocaleDateString('pt-BR')}`;
             }
 
             const cChange = ((lastDailyCandle.c - lastDailyCandle.o) / lastDailyCandle.o) * 100;
-            if(lastDailyCandle.c >= lastDailyCandle.o) {
+            if (lastDailyCandle.c >= lastDailyCandle.o) {
                 document.getElementById('hudDcaAction').innerText = "AGUARDAR";
                 document.getElementById('hudDcaAction').style.color = "#888";
                 document.getElementById('hudDcaStatus').innerText = `(V58) Último dia fechou verde (${cChange.toFixed(2)}%)`;
             } else {
                 let amp = cChange <= -3.0 ? 2.0 : (cChange <= -1.5 ? 1.4 : 1.0);
                 let t = 1.0;
-                const cS200 = sma200D[sliceDaily.length-1], cS238 = sma238D[sliceDaily.length-1];
+                const cS200 = sma200D[sliceDaily.length - 1], cS238 = sma238D[sliceDaily.length - 1];
                 if (cS200 && cS238 && lastDailyCandle.c < cS200 && lastDailyCandle.c < cS238) t = 1.8;
                 else if (cS200 && cS238 && (lastDailyCandle.c < cS200 || lastDailyCandle.c < cS238)) t = 1.3;
                 
                 document.getElementById('hudDcaAction').innerText = `APORTAR R$ ${(baseAporte * amp * t).toFixed(2)}`;
                 document.getElementById('hudDcaAction').style.color = "var(--green)";
-                document.getElementById('hudDcaStatus').innerText = `(V58) Queda: ${cChange.toFixed(2)}% | Mult. Atual: ${(amp*t).toFixed(2)}x`;
+                document.getElementById('hudDcaStatus').innerText = `(V58) Queda: ${cChange.toFixed(2)}% | Mult. Atual: ${(amp * t).toFixed(2)}x`;
             }
 
+            // 5. GRÁFICO COMPLETO
             chartOmni.data.datasets[0].data = sliceWeekly.map(w => ({x: w.x, y: w.c}));
             chartOmni.data.datasets[1].data = buyDots;
+            chartOmni.data.datasets[2].data = [];
+            chartOmni.data.datasets[3].data = [];
+            chartOmni.data.datasets[4].data = [];
 
-            for (let k = 2; k <= 6; k++) chartOmni.data.datasets[k].data = [];
-
-            if(darwinState) {
-                let standbySlot = 2;
+            if (darwinState) {
+                let dsIdx = 2;
                 darwinState.ghosts.forEach((g, idx) => {
-                    let pts = [{x: sliceWeekly[darwinState.anchorIdx].x, y: sliceWeekly[darwinState.anchorIdx].c}, ...g.points];
+                    let pts = [{x: histWeekly[darwinState.anchorIdx].x, y: histWeekly[darwinState.anchorIdx].c}, ...g.points];
                     if (idx === darwinState.winnerIndex) {
-                        chartOmni.data.datasets[6].label = `ROTA PRINCIPAL ${g.id}`;
-                        chartOmni.data.datasets[6].data = pts;
-                    } else if (standbySlot <= 5) {
-                        chartOmni.data.datasets[standbySlot].label = `Standby ${g.id}`;
-                        chartOmni.data.datasets[standbySlot].data = pts;
-                        standbySlot++;
+                        chartOmni.data.datasets[4].label = `ROTA PRINCIPAL (${g.id})`;
+                        chartOmni.data.datasets[4].data = pts;
+                    } else if (dsIdx <= 3) {
+                        chartOmni.data.datasets[dsIdx].label = `Standby: ${g.id}`;
+                        chartOmni.data.datasets[dsIdx].data = pts;
+                        dsIdx++;
                     }
                 });
             }
             chartOmni.update('none');
         }
 
-        function stepTime(d) { timeShift = Math.max(0, Math.min(Math.max(0, histWeekly.length - 60), timeShift + d)); refreshAll(); }
+        function stepTime(d) { timeShift = Math.max(0, Math.min(Math.max(0, histWeekly.length - 90), timeShift + d)); refreshAll(); }
         function resetTime() { timeShift = 0; refreshAll(); }
         function resetScale() {
-            if(!chartOmni) return;
+            if (!chartOmni) return;
             chartOmni.options.scales.x.min = undefined; chartOmni.options.scales.x.max = undefined;
             chartOmni.options.scales.y.min = undefined; chartOmni.options.scales.y.max = undefined;
             chartOmni.update('none');
         }
 
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') stepTime(1);
+            if (e.key === 'ArrowRight') stepTime(-1);
+        });
+
         function initChart() {
             const ctx = document.getElementById('chartOmni').getContext('2d');
-            const gGreen = ctx.createLinearGradient(0,0,0,400);
+            const gGreen = ctx.createLinearGradient(0, 0, 0, 400);
             gGreen.addColorStop(0, 'rgba(0,255,136,0.3)'); gGreen.addColorStop(1, 'rgba(0,255,136,0.0)');
 
             chartOmni = new Chart(ctx, {
@@ -628,9 +700,7 @@
                         { label: 'Preço (1W)', data: [], borderColor: '#ffffff', borderWidth: 2, pointRadius: 0, tension: 0, z: 10 },
                         { label: 'Aporte V58 (1D)', data: [], borderColor: 'transparent', backgroundColor: '#00ff88', pointRadius: 2.2, pointHoverRadius: 5, showLine: false, z: 15 },
                         { label: 'Standby 1', data: [], borderColor: 'rgba(0, 212, 255, 0.45)', borderWidth: 1.5, borderDash: [4, 4], pointRadius: 0, z: 5 },
-                        { label: 'Standby 2', data: [], borderColor: 'rgba(130, 90, 255, 0.45)', borderWidth: 1.5, borderDash: [4, 4], pointRadius: 0, z: 5 },
-                        { label: 'Standby 3', data: [], borderColor: 'rgba(245, 158, 11, 0.45)', borderWidth: 1.5, borderDash: [4, 4], pointRadius: 0, z: 5 },
-                        { label: 'Standby 4', data: [], borderColor: 'rgba(255, 80, 140, 0.45)', borderWidth: 1.5, borderDash: [4, 4], pointRadius: 0, z: 5 },
+                        { label: 'Standby 2', data: [], borderColor: 'rgba(120, 80, 255, 0.45)', borderWidth: 1.5, borderDash: [4, 4], pointRadius: 0, z: 5 },
                         { label: 'ROTA PRINCIPAL', data: [], borderColor: '#00ff88', borderWidth: 3.5, backgroundColor: gGreen, fill: true, pointRadius: 0, z: 6 }
                     ]
                 },
@@ -685,7 +755,7 @@
                                     
                                     return [
                                         `${ctx.dataset.label}`,
-                                        `R$ ${pointVal.toLocaleString('pt-BR', {maximumFractionDigits:2})}`,
+                                        `R$ ${pointVal.toLocaleString('pt-BR', {maximumFractionDigits:0})}`,
                                         `VAR: ${formattedPct}`,
                                         timeStr
                                     ];
@@ -701,7 +771,7 @@
             cvs.addEventListener('mousedown', e => { state.drag = true; state.lx = e.clientX; state.ly = e.clientY; });
             window.addEventListener('mouseup', () => state.drag = false);
             cvs.addEventListener('mousemove', e => {
-                if(!state.drag) return;
+                if (!state.drag) return;
                 const s = chartOmni.scales, dx = ((e.clientX - state.lx)/s.x.width)*(s.x.max-s.x.min), dy = ((e.clientY - state.ly)/s.y.height)*(s.y.max-s.y.min);
                 chartOmni.options.scales.x.min = s.x.min - dx; chartOmni.options.scales.x.max = s.x.max - dx;
                 chartOmni.options.scales.y.min = s.y.min + dy; chartOmni.options.scales.y.max = s.y.max + dy;
