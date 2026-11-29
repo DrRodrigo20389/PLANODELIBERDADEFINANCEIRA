@@ -98,11 +98,11 @@
         <div class="controls">
             <div class="input-box">
                 <label>APORTE:</label>
-                <input type="number" id="baseAporte" value="100" min="1" style="width:60px" onchange="refreshAll()">
+                <input type="number" id="baseAporte" value="100" min="1" style="width:60px" oninput="saveUserSettings()" onchange="refreshAll()">
             </div>
             <div class="input-box">
                 <label>INÍCIO:</label>
-                <input type="date" id="startDate" value="2020-01-01" min="2010-07-18" onchange="refreshAll()">
+                <input type="date" id="startDate" value="2020-01-01" min="2010-07-18" oninput="saveUserSettings()" onchange="refreshAll()">
             </div>
             <div class="input-box">
                 <label>BUSCA:</label>
@@ -183,6 +183,33 @@
         let sma200D = [];
         let sma238D = [];
 
+        // MEMÓRIA INTERNA (LOCALSTORAGE) PARA APORTE E INÍCIO
+        function loadUserSettings() {
+            try {
+                const savedAporte = localStorage.getItem('skynet_omni_baseAporte');
+                const savedStart = localStorage.getItem('skynet_omni_startDate');
+                if (savedAporte !== null && !isNaN(parseFloat(savedAporte))) {
+                    document.getElementById('baseAporte').value = savedAporte;
+                }
+                if (savedStart) {
+                    document.getElementById('startDate').value = savedStart;
+                }
+            } catch (e) {
+                console.warn('Falha ao ler memória interna:', e);
+            }
+        }
+
+        function saveUserSettings() {
+            try {
+                const aporteVal = document.getElementById('baseAporte').value;
+                const startVal = document.getElementById('startDate').value;
+                if (aporteVal !== '') localStorage.setItem('skynet_omni_baseAporte', aporteVal);
+                if (startVal !== '') localStorage.setItem('skynet_omni_startDate', startVal);
+            } catch (e) {
+                console.warn('Falha ao gravar na memória interna:', e);
+            }
+        }
+
         function calculateSMA(data, period) {
             let sma = [];
             for (let i = 0; i < data.length; i++) {
@@ -238,14 +265,13 @@
         async function fetchBtcUsd2010To2020() {
             const dayMap = new Map();
 
-            // Etapa A: Blockchain.info (2010-07-18 -> 2017-08-16, CORS nativo liberado)
             try {
                 const res = await fetch('https://api.blockchain.info/charts/market-price?timespan=all&format=json&cors=true');
                 if (res.ok) {
                     const json = await res.json();
                     if (json && Array.isArray(json.values)) {
                         for (const pt of json.values) {
-                            if (pt.y > 0 && pt.x >= 1279411200) { // >= 2010-07-18
+                            if (pt.y > 0 && pt.x >= 1279411200) {
                                 const dt = new Date(pt.x * 1000);
                                 const dayTs = Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
                                 dayMap.set(dayTs, { x: dayTs, o: pt.y, h: pt.y, l: pt.y, c: pt.y });
@@ -257,7 +283,6 @@
                 console.warn('Blockchain.info indisponível:', e.message);
             }
 
-            // Etapa B: Binance BTCUSDT (2017-08-17 -> 2020-08-01) com OHLC real
             const usdtCandles = await fetchBinanceFull('BTCUSDT', '1d', '2017-08-17T00:00:00Z');
             for (const c of usdtCandles) {
                 const dt = new Date(c.x);
@@ -368,10 +393,8 @@
                 }
             }
 
-            // 1. Série Diária Unificada (2010 -> Hoje)
             histDaily = [...preNativeDaily, ...nativeDaily];
 
-            // 2. Série Semanal Unificada: candles nativos 1W da Binance 100% preservados
             const firstNativeWeekTs = nativeWeekly.length ? nativeWeekly[0].x : Infinity;
             const preNativeWeekly = buildWeeklyFromDaily(preNativeDaily).filter(w => w.x < firstNativeWeekTs);
             nativeStartWIdx = preNativeWeekly.length;
@@ -394,7 +417,6 @@
             if (chartOmni) chartOmni.resize();
         }
 
-        // WEBSOCKET AO VIVO (IDÊNTICO AO ORIGINAL)
         function connectStream() {
             if (ws) ws.close();
             ws = new WebSocket('wss://stream.binance.com:9443/ws/btcbrl@kline_1m');
@@ -417,7 +439,6 @@
             };
         }
 
-        // --- MOTOR V-DARWIN (MATEMÁTICA BIT A BIT IDÊNTICA AO MODELO ORIGINAL) ---
         function calcRobustError(curData, candData) { 
             let s = 0; 
             const curBase = curData[0].c;
@@ -484,7 +505,6 @@
             let ensemble = null;
 
             const pLen = 40, fLen = 40;
-            // Se CLÁSSICA e há dados nativos suficientes (>= Feb/2022), usa exatamente o domínio nativo BTCBRL (offset 0 = nativeStartWIdx)
             const hasNativeWindow = (evalEndIdx - nativeStartWIdx) >= (pLen + fLen + 2);
             const baseFloor = (poolMode === 'classic' && hasNativeWindow) ? nativeStartWIdx : 0;
             const startIndex = Math.max(baseFloor + pLen + 10, evalEndIdx - 300);
@@ -541,8 +561,9 @@
             return ensemble;
         }
 
-        // --- CÉREBRO CENTRAL ---
         function refreshAll() {
+            saveUserSettings();
+
             if (!histWeekly.length || !histDaily.length || !chartOmni) return;
 
             const evalEndWIdx = timeShift > 0 ? Math.max(0, (histWeekly.length - 1) - timeShift) : (histWeekly.length - 1);
@@ -562,10 +583,8 @@
                 document.getElementById('mainPrice').style.color = "var(--green)";
             }
 
-            // 1. DARWIN ENGINE (Exato)
             const darwinState = evaluateDarwinEngine(histWeekly, evalEndWIdx);
 
-            // 2. V58 DCA ENGINE (Diário Estendido)
             const baseAporte = parseFloat(document.getElementById('baseAporte').value) || 100;
             const startTimeStamp = new Date(document.getElementById('startDate').value + 'T00:00:00Z').getTime();
 
@@ -598,7 +617,6 @@
                 }
             });
 
-            // 3. MÉTRICAS
             const lastDailyCandle = sliceDaily[sliceDaily.length - 1];
             const portValue = totalBtc * lastDailyCandle.c;
             const profitBrl = portValue - totalSpent;
@@ -619,7 +637,6 @@
                 : '<tr><td colspan="5" style="text-align:center;">Nenhum aporte no período.</td></tr>';
             document.getElementById('buyCount').innerText = `${buyDots.length} APORTES`;
 
-            // 4. HUD
             document.getElementById('hudPrice').innerText = `PREÇO: R$ ${currPriceW.toLocaleString('pt-BR', {maximumFractionDigits:0})}`;
             
             if (darwinState) {
@@ -650,7 +667,6 @@
                 document.getElementById('hudDcaStatus').innerText = `(V58) Queda: ${cChange.toFixed(2)}% | Mult. Atual: ${(amp * t).toFixed(2)}x`;
             }
 
-            // 5. GRÁFICO COMPLETO
             chartOmni.data.datasets[0].data = sliceWeekly.map(w => ({x: w.x, y: w.c}));
             chartOmni.data.datasets[1].data = buyDots;
             chartOmni.data.datasets[2].data = [];
@@ -788,7 +804,11 @@
             }, {passive: false});
         }
 
-        window.onload = () => { initChart(); fetchAllHistoricalData(); };
+        window.onload = () => {
+            loadUserSettings();
+            initChart();
+            fetchAllHistoricalData();
+        };
     </script>
 </body>
 </html>
